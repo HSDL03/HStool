@@ -9,6 +9,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 
 const ROOT = process.cwd();
@@ -18,6 +19,7 @@ const SKIP_DIRS = new Set([
   '.cache', 'build', '__pycache__', 'app'  // 打包缓存与打包中间件，不是站点内容
 ]);
 const errors = [];
+let i = 0;  // 临时文件计数
 const warns = [];
 
 function walk(dir, out = []) {
@@ -114,8 +116,28 @@ for (const file of htmls) {
 /* ── 4. JS / CSS 附件 ─────────────────────────────────────── */
 for (const f of files.filter((x) => x.endsWith('.js'))) {
   const r = rel(f);
-  try { new Function(fs.readFileSync(f, 'utf8')); }
-  catch (e) { errors.push(`${r} 语法错误：${e.message}`); }
+  const src = fs.readFileSync(f, 'utf8');
+  try { new Function(src); }
+  catch (e) {
+    // 浏览器里用 <script type="module"> / Worker type:"module" 加载的 ESM，
+    // new Function 只认脚本语法，这里再按模块解析一遍；两边都不通才算错
+    if (!/(^|\n)\s*(import|export)\b|import\.meta/.test(src)) {
+      errors.push(`${r} 语法错误：${e.message}`);
+      continue;
+    }
+    // node --check 只按文件扩展名判断模块，临时拷成 .mjs 再检查
+    const tmp = path.join(os.tmpdir(), 'hs-check-' + process.pid + '-' + (i++) + '.mjs');
+    try {
+      fs.writeFileSync(tmp, src);
+      execFileSync(process.execPath, ['--check', tmp], { stdio: 'pipe' });
+    } catch (e2) {
+      const msg = String(e2.stderr || e2.message).split('\n').map((x) => x.trim())
+        .filter((x) => x && !/^\^+$/.test(x)).slice(0, 2).join(' / ');
+      errors.push(`${r} 语法错误（ESM）：${msg}`);
+    } finally {
+      try { fs.unlinkSync(tmp); } catch (_) {}
+    }
+  }
 }
 // ES Module（.mjs，例如 Cloudflare Worker）：new Function 只认脚本语法，
 // 交给 node --check 按模块解析，不能因为「不是站点脚本」就漏检

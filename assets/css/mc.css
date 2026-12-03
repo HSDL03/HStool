@@ -1,0 +1,753 @@
+/* 方块纪元：页面样式（从 games/mc.html 拆出） */
+:root{--bg:#fffdf5;--bg2:#f4f0e0;--bg3:#e8e2cc;--text:#1f1f1f;--muted:#5c5c5c;--bd:#a8a89a;--bd2:#4a4a3a;--ac:#3d521f;--acs:#e0e8d0;--dgr:#a02020;--sh:2px 2px 0 rgba(0,0,0,.2);--bevel:inset -1px -1px 0 rgba(0,0,0,.15),inset 1px 1px 0 rgba(255,255,255,.7);--bevel-in:inset 1px 1px 0 rgba(0,0,0,.15),inset -1px -1px 0 rgba(255,255,255,.7);--font:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;--topbar-bg:linear-gradient(180deg,#56682c,#3d521f);--topbar-fg:#fff;--topbar-bd:#2a3a1a}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:var(--font);color:var(--text);user-select:none;-webkit-user-select:none}
+canvas#game3d{display:block}
+.bg-decor{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:var(--bg)}
+.bg-decor.hidden{display:none}
+.blob{position:absolute;border-radius:50%;filter:blur(80px)}
+.blob.b1{width:420px;height:420px;background:rgba(61,82,31,.13);top:-100px;left:-100px}
+.blob.b2{width:380px;height:380px;background:rgba(106,140,60,.09);bottom:-120px;right:-80px}
+.blob.b3{width:340px;height:340px;background:rgba(180,150,80,.07);top:40%;left:45%}
+.grid-bg{position:absolute;inset:0;background-image:linear-gradient(rgba(61,82,31,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(61,82,31,.04) 1px,transparent 1px);background-size:36px 36px;-webkit-mask-image:radial-gradient(ellipse at center,#000 20%,transparent 75%);mask-image:radial-gradient(ellipse at center,#000 20%,transparent 75%)}
+#particles{position:absolute;inset:0;width:100%;height:100%}
+#crosshair{
+  position:fixed;left:50%;top:50%;width:30px;height:30px;transform:translate(-50%,-50%);
+  pointer-events:none;z-index:20;display:none;
+  background:url(../mc-gui/crosshair.png) center/100% 100% no-repeat;
+  image-rendering:pixelated;
+}
+/* 水下滤镜：压住画面，配合蓝色雾 */
+#waterOverlay{position:fixed;inset:0;z-index:14;display:none;pointer-events:none;background:rgba(26,86,148,.28)}
+/* 调试信息（F3）：原版左上角等宽字体 + 半透明黑底，默认不显示 */
+#hudTop{position:fixed;top:2px;left:2px;z-index:19;pointer-events:none;display:none;flex-direction:column;gap:0;font-family:Consolas,"Courier New",monospace}
+#hudTop.show{display:flex}
+.hud-card{
+  font-size:12px;line-height:15px;font-weight:400;white-space:nowrap;
+  color:#e6e6e6;background:rgba(0,0,0,.42);padding:0 4px;
+  text-shadow:1px 1px 0 rgba(0,0,0,.75);
+}
+.hud-card .dot{display:inline-block;width:8px;height:8px;margin-right:4px;vertical-align:middle}
+.hud-card.mode{color:#ffe985}
+.hud-card.online{color:#a8e2ff}
+#playerList{position:fixed;top:calc(14px + env(safe-area-inset-top));right:18px;z-index:15;pointer-events:none;display:none;flex-direction:column;gap:3px;max-height:40vh;overflow:hidden}
+.player-tag{font-family:monospace;font-size:12px;color:#fff;background:rgba(30,30,20,.65);padding:3px 10px;text-shadow:1px 1px 0 rgba(0,0,0,.8);white-space:nowrap}
+.player-tag.me{color:#8fd94f}
+/* 原版热键栏：贴图 182×22 逻辑像素，2 倍渲染，底边贴屏幕底 */
+#hotbar{
+  position:fixed;bottom:env(safe-area-inset-bottom,0px);left:50%;transform:translateX(-50%);
+  width:364px;height:44px;padding:2px;display:none;gap:0;z-index:15;
+  background:url(../mc-gui/hotbar.png) center/100% 100% no-repeat;
+  image-rendering:pixelated;
+}
+.slot{
+  width:40px;height:40px;position:relative;display:flex;align-items:center;justify-content:center;
+  background:none;border:0;box-shadow:none;cursor:pointer;overflow:visible;flex-shrink:0;
+}
+.slot canvas{width:32px;height:32px;image-rendering:pixelated;pointer-events:none;filter:drop-shadow(1px 1px 0 rgba(0,0,0,.45))}
+.slot .count{position:absolute;bottom:0;right:2px;font-family:monospace;font-size:13px;font-weight:bold;color:#fff;text-shadow:2px 2px 0 #3f3f3f}
+/* 选中框：原版 24×24 贴图罩住 20×20 槽位，2 倍后 48×48、左上各外扩 4px */
+.slot.active::after{
+  content:'';position:absolute;left:-4px;top:-4px;width:48px;height:46px;pointer-events:none;
+  background:url(../mc-gui/hotbar_selection.png) center/100% 100% no-repeat;
+  image-rendering:pixelated;
+}
+/* 经验条：原版 182×5，2 倍后 364×10，紧贴热键栏上沿 */
+#xpBar{
+  position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(46px + env(safe-area-inset-bottom,0px));
+  width:364px;height:10px;z-index:15;pointer-events:none;display:none;image-rendering:pixelated;
+}
+#xpBar canvas{display:block;width:364px;height:10px;image-rendering:pixelated}
+/* 生命/饥饿：原版 81×9 一排（10 个图标、每格 8px），2 倍后 162×18，与热键栏左右边缘对齐 */
+#healthBar,#hungerBar{position:fixed;height:18px;width:162px;z-index:15;pointer-events:none;display:none;image-rendering:pixelated}
+#healthBar{left:calc(50% - 182px);bottom:calc(58px + env(safe-area-inset-bottom,0px))}
+#hungerBar{right:calc(50% - 182px);bottom:calc(58px + env(safe-area-inset-bottom,0px))}
+#healthBar canvas,#hungerBar canvas{display:block;height:18px;image-rendering:pixelated}
+/* 护甲条：原版在血条正上方，同样 81×9 → 2 倍 */
+#armorBar{position:fixed;left:calc(50% - 182px);bottom:calc(78px + env(safe-area-inset-bottom,0px));height:18px;width:162px;z-index:15;pointer-events:none;display:none;image-rendering:pixelated}
+#armorBar canvas{display:block;height:18px;image-rendering:pixelated}
+/* ═══ 原版物品栏窗口：左侧 2×2 合成 + 结果，右侧护甲列 + 玩家立绘 ═══ */
+.vanilla-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:10px 12px 4px}
+.vanilla-craft{display:flex;align-items:center;gap:10px}
+.craft-grid.c2{grid-template-columns:repeat(2,44px)}
+.craft-grid.c3{grid-template-columns:repeat(3,44px)}
+.vanilla-right{display:flex;align-items:center;gap:10px}
+.armor-col{display:flex;flex-direction:column;gap:2px}
+.armor-col .inv-cell{width:44px;height:44px;aspect-ratio:auto;background:rgba(139,139,139,.45);opacity:.6;cursor:not-allowed}
+.armor-col .inv-cell:hover{filter:none}
+.armor-col .inv-cell .armor-icon{font-size:20px;color:#565656;pointer-events:none}
+.offhand-slot .inv-cell{width:44px;height:44px;aspect-ratio:auto;background:rgba(139,139,139,.45)}
+.vanilla-rows{padding:0 12px 10px}
+.vanilla-rows .inv-grid-9{margin-top:4px}
+.vanilla-label{font-size:11px;color:#3f3f3f;padding:6px 0 2px;font-weight:bold;letter-spacing:1px}
+.vanilla-hotbar{border-top:2px solid #8b8b8b;margin-top:8px;padding-top:8px}
+/* 耐久条：原版是在物品图标下方叠一条彩色条 */
+.dur-bar{position:absolute;left:2px;right:2px;bottom:1px;height:3px;background:#000;pointer-events:none;border-radius:1px;overflow:hidden}
+.dur-bar i{display:block;height:100%;width:100%}
+.slot .dur-bar{left:4px;right:4px;bottom:2px;height:4px}
+/* 攻击冷却：原版用物品图标变暗表示 */
+.cool-veil{position:absolute;inset:0;background:rgba(0,0,0,.55);pointer-events:none;display:none}
+/* 地图界面 */
+#mapScreen{position:fixed;inset:0;z-index:44;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}
+#mapScreen.show{display:flex}
+.map-window{background:#c6c6c6;border:2px solid #565656;box-shadow:inset 2px 2px 0 #fff,inset -2px -2px 0 #8b8b8b,4px 4px 0 rgba(0,0,0,.4);padding:10px;color:#3f3f3f}
+.map-head{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:13px;font-weight:bold;color:#fff;background:#8b8b8b;padding:6px 10px;border-bottom:2px solid #565656;text-shadow:2px 2px 0 #3f3f3f}
+.map-head .sp{flex:1}
+#mapCanvas{display:block;image-rendering:pixelated;border:2px solid #565656;background:#8b8b8b}
+.map-foot{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12px}
+.map-foot .sp{flex:1}
+#tips{position:fixed;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));color:#fff;font-size:12.5px;line-height:1.8;background:rgba(0,0,0,.42);padding:6px 10px;border:0;pointer-events:none;z-index:15;display:none;text-shadow:1px 1px 0 rgba(0,0,0,.85);max-width:46vw;transition:opacity .8s}
+#tips.fade{opacity:0}
+#tips b{color:#ffe12b}
+/* 聊天：原版左下角，贴着热键栏上方，每行独立半透明黑底 */
+#chatBox{position:fixed;left:2px;bottom:calc(78px + env(safe-area-inset-bottom));width:640px;max-width:62vw;z-index:22;pointer-events:none;display:none;flex-direction:column;align-items:flex-start;gap:1px;max-height:240px;overflow:hidden;font-size:14px}
+#chatBox.visible{display:flex}
+.chat-msg{display:inline-block;max-width:100%;background:rgba(0,0,0,.5);color:#fff;padding:1px 4px;text-shadow:1px 1px 0 rgba(0,0,0,.9);font-size:14px;line-height:17px;word-wrap:break-word;pointer-events:auto}
+.chat-msg.system{color:#ffe9a0}.chat-msg.error{color:#ff8080}.chat-msg.success{color:#a0ffa0}
+.chat-msg .sender{color:#8fd94f;font-weight:bold}
+#chatInput{position:fixed;left:2px;bottom:calc(78px + env(safe-area-inset-bottom));width:640px;max-width:62vw;z-index:23;display:none;background:rgba(0,0,0,.55);border:0;padding:2px 4px}
+#chatInput.visible{display:block}
+#chatInput .prefix{color:#aaa;font-family:monospace;font-weight:bold;margin-right:4px;font-size:14px}
+#chatInput input{background:transparent;border:none;outline:none;color:#fff;font-family:inherit;font-size:14px;width:calc(100% - 16px)}
+/* 动作栏（原版 actionbar）：热键栏正上方居中，纯白字描边，没有底板 */
+#toast{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:50;padding:0;background:none;border:0;color:#fff;font-size:14px;letter-spacing:0;text-align:center;text-shadow:2px 2px 0 #3f3f3f;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap}
+#toast.show{opacity:1}
+#chunkLoading{position:fixed;top:calc(6px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:18;pointer-events:none;display:none;align-items:center;gap:10px;padding:5px 14px;background:rgba(0,0,0,.5);border:0;color:#fff;font-size:12px;font-family:monospace}
+#chunkLoading.show{display:flex}
+#chunkLoading .spinner{width:16px;height:16px;border:2px solid rgba(143,217,79,.3);border-top-color:#8fd94f;border-radius:50%;animation:cs .8s linear infinite}
+@keyframes cs{to{transform:rotate(360deg)}}
+#chunkLoading .bar{width:120px;height:6px;background:rgba(0,0,0,.4);border:1px solid rgba(143,217,79,.4);position:relative}
+#chunkLoading .bar-inner{position:absolute;left:0;top:0;bottom:0;background:#8fd94f;transition:width .2s;width:0}
+.screen{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;overflow-y:auto;background:rgba(8,10,6,.55)}
+.screen.hidden{display:none}
+.screen-title{color:var(--ac);font-size:40px;font-weight:bold;letter-spacing:10px;text-shadow:2px 2px 0 rgba(0,0,0,.15);margin-bottom:6px}
+.screen-logo{display:block;width:min(430px,74vw);height:auto;image-rendering:pixelated;margin-bottom:4px;filter:drop-shadow(4px 5px 0 rgba(0,0,0,.35))}
+.screen-sub{color:var(--muted);font-size:13px;letter-spacing:4px;margin-bottom:30px}
+.menu-buttons{display:flex;flex-direction:column;gap:12px;align-items:center}
+/* 原版按钮：200×20 九宫格拉伸，文字白字灰描边 */
+.mc-btn{
+  min-width:280px;padding:9px 26px;color:#fff;font-family:inherit;font-size:15px;letter-spacing:2px;font-weight:bold;
+  text-shadow:2px 2px 0 #3f3f3f;cursor:pointer;
+  background:none;border:8px solid transparent;
+  border-image:url(../mc-gui/btn.png) 4 fill stretch;
+  image-rendering:pixelated;transition:filter .12s,transform .08s;
+}
+.mc-btn:hover{border-image-source:url(../mc-gui/btn_hover.png);filter:brightness(1.1)}
+.mc-btn:active{transform:translateY(1px);filter:brightness(.9)}
+.mc-btn.primary{border-image-source:url(../mc-gui/btn_hover.png);filter:brightness(1.06)}
+.mc-btn.primary:hover{filter:brightness(1.2)}
+.mc-btn.danger{color:#ffc0b4}
+.mc-btn.small{min-width:110px;padding:5px 16px;font-size:13px;border-width:6px}
+.mc-btn:disabled{border-image-source:url(../mc-gui/btn_disabled.png);color:#9a9a9a;text-shadow:2px 2px 0 #2c2c2c;cursor:not-allowed;filter:none;opacity:1}
+.btn-row{display:flex;gap:12px;margin-top:24px;justify-content:center;flex-wrap:wrap}
+.panel{width:660px;max-width:96vw;background:#c6c6c6;border:2px solid #000;box-shadow:inset 2px 2px 0 #fff,inset -2px -2px 0 #8b8b8b,4px 4px 0 rgba(0,0,0,.45);overflow:hidden;color:#3f3f3f}
+.panel-header{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#8b8b8b;color:#fff;border-bottom:2px solid #000;text-shadow:2px 2px 0 #3f3f3f}
+.panel-header strong{font-size:14px}
+.panel-header .sp{flex:1}
+.panel-body{padding:16px 20px}
+.icon-btn{background:transparent;border:2px solid transparent;color:#fff;font-size:16px;width:28px;height:28px;cursor:pointer}
+.icon-btn:hover{background:rgba(255,255,255,.18)}
+#multiplayerScreen .panel{width:900px;height:70vh;min-height:380px;display:flex;flex-direction:column}
+#roomList{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#b8b8b8}
+.room-card{display:flex;align-items:center;gap:14px;padding:10px 14px;background:#c6c6c6;border:2px solid #565656;box-shadow:inset 2px 2px 0 #fff,inset -2px -2px 0 #8b8b8b}
+.room-card.full{opacity:.65}
+.room-icon{width:52px;height:52px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#8b8b8b;color:#fff;border:2px solid #000;font-size:24px}
+.room-info{flex:1;min-width:0}
+.room-info .name{font-size:15px;font-weight:bold;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#1f1f1f}
+.room-info .meta{color:#3f3f3f;font-size:11.5px;font-family:monospace;display:flex;gap:12px;flex-wrap:wrap}
+.room-info .meta .players{color:#1f4d0a;font-weight:bold}
+.room-actions{flex-shrink:0;display:flex;gap:8px}
+.room-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#3f3f3f;font-size:14px;gap:10px;padding:40px}
+#createRoomScreen .panel{width:720px;max-height:92vh;display:flex;flex-direction:column}
+#createRoomScreen .panel-body{overflow-y:auto}
+.form-row{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid #8b8b8b}
+.form-row:last-child{border-bottom:none}
+.form-row>label{width:130px;flex-shrink:0;font-size:13.5px;font-weight:bold;color:#1f1f1f}
+.form-row input[type="text"]{flex:1;padding:8px 10px;background:#000;color:#e8e8e8;font-family:inherit;font-size:14px;border:2px solid #a0a0a0;outline:none}
+.save-list{flex:1;overflow-y:auto;max-height:240px;border:2px solid #565656;background:#b8b8b8}
+.save-card{display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid #8b8b8b;cursor:pointer}
+.save-card.selected{background:#8b8b8b;box-shadow:inset 3px 0 0 #1f4d0a}
+.save-thumb{width:44px;height:44px;flex-shrink:0;border:2px solid #565656;background:linear-gradient(180deg,#87ceeb 0%,#87ceeb 42%,#6fbe44 42%,#6fbe44 58%,#8b6b43 58%,#8b6b43 100%)}
+.save-info{flex:1;min-width:0}
+.save-info .name{font-size:13.5px;font-weight:bold;margin-bottom:2px;color:#1f1f1f}
+.save-info .meta{font-size:11px;color:#3f3f3f;font-family:monospace}
+.btn-group{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.option-btn{padding:7px 14px;color:#fff;font-family:inherit;font-size:13px;background:#8b8b8b;border:2px solid #000;box-shadow:inset 1px 1px 0 #b0b0b0,inset -1px -1px 0 #565656;cursor:pointer;text-shadow:1px 1px 0 #3f3f3f}
+.option-btn:hover{background:#9d9d9d}
+.option-btn.active{background:#4f7d2a;border-color:#22330f}
+.toggle-btn{display:inline-flex;align-items:center;gap:10px;padding:4px 12px 4px 4px;background:#8b8b8b;border:2px solid #000;box-shadow:inset 1px 1px 0 #b0b0b0,inset -1px -1px 0 #565656;cursor:pointer;font-family:inherit;font-size:13px;color:#fff;text-shadow:1px 1px 0 #3f3f3f}
+.toggle-btn .knob{width:20px;height:20px;background:#565656;border:1px solid #000}
+.toggle-btn[data-value="on"]{background:#4f7d2a;border-color:#22330f}
+.toggle-btn[data-value="on"] .knob{background:#8fd94f}
+#settingsScreen .panel{width:860px;height:72vh;min-height:420px;display:flex;flex-direction:column}
+.settings-layout{flex:1;display:flex;overflow:hidden}
+.settings-tabs{width:150px;flex-shrink:0;background:#b8b8b8;border-right:2px solid #565656;display:flex;flex-direction:column;padding:8px 0}
+.tab-btn{padding:11px 16px;color:#1f1f1f;font-family:inherit;font-size:13.5px;text-align:left;background:transparent;border:none;border-left:4px solid transparent;cursor:pointer}
+.tab-btn:hover{background:#c6c6c6}
+.tab-btn.active{background:#8b8b8b;border-left-color:#1f4d0a;color:#fff;text-shadow:1px 1px 0 #3f3f3f;font-weight:bold}
+.settings-panels{flex:1;overflow-y:auto;padding:8px 22px;background:#c6c6c6}
+.settings-panel{display:none}
+.settings-panel.active{display:block}
+.setting-row{display:flex;align-items:center;gap:14px;padding:11px 0;border-bottom:1px solid #8b8b8b}
+.setting-row>label{width:140px;flex-shrink:0;font-size:13.5px;font-weight:bold;color:#1f1f1f}
+.setting-row input[type="range"]{flex:1;height:10px;background:#8b8b8b;border:2px solid #565656;outline:none;cursor:pointer}
+.setting-row .valBox{width:90px;text-align:right;font-family:monospace;font-size:13px;color:#1f4d0a;font-weight:bold;flex-shrink:0}
+.toggle-settings-btn{padding:6px 18px;color:#fff;font-family:inherit;font-size:13.5px;background:#8b8b8b;border:2px solid #000;box-shadow:inset 1px 1px 0 #b0b0b0,inset -1px -1px 0 #565656;cursor:pointer;text-shadow:1px 1px 0 #3f3f3f}
+.toggle-settings-btn.on{background:#4f7d2a;border-color:#22330f}
+
+#inventoryScreen{position:fixed;inset:0;z-index:42;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55)}
+#inventoryScreen.hidden{display:none}
+.inv-window{display:flex;gap:12px;align-items:flex-start;max-width:96vw;max-height:92vh}
+/* 原版界面：canvas 按整数倍缩放（保持像素锐利），不加任何仿制边框 */
+.inv-vanilla{display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0}
+#invCanvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;filter:drop-shadow(3px 3px 0 rgba(0,0,0,.4));cursor:pointer;touch-action:none}
+.inv-vanilla .inv-hint{font-size:11px;color:#d8d8d8;text-shadow:1px 1px 0 #000;text-align:center;line-height:1.6;max-width:340px}
+/* 原版物品栏：灰底 + slot_frame 九宫格边框 */
+.inv-panel{background:#c6c6c6;border:2px solid #565656;box-shadow:inset 2px 2px 0 #fff,inset -2px -2px 0 #8b8b8b,3px 3px 0 rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden;color:#3f3f3f}
+.inv-panel.creative{width:min(500px,48vw)}
+.inv-panel-header{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#8b8b8b;color:#fff;border-bottom:2px solid #565656;font-size:13px;font-weight:bold;letter-spacing:2px;flex-shrink:0;text-shadow:2px 2px 0 #3f3f3f}
+.inv-search-row{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#c6c6c6;border-bottom:2px solid #8b8b8b;flex-shrink:0}
+.inv-tabs{display:flex;flex-wrap:wrap;gap:3px;padding:7px 8px;background:#c6c6c6;border-bottom:2px solid #8b8b8b;flex-shrink:0}
+.inv-scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:10px;background:#c6c6c6;min-height:0}
+.inv-grid-9{display:grid;grid-template-columns:repeat(9,1fr);gap:2px;align-content:start;grid-auto-rows:min-content}
+.inv-section-title{font-size:11px;color:#3f3f3f;font-weight:bold;padding:6px 12px 4px;letter-spacing:1px;background:#c6c6c6;flex-shrink:0}
+.inv-panel.player .inv-grid-9{padding:0 12px}
+.inv-cell{
+  aspect-ratio:1;position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  min-width:0;overflow:hidden;background:rgba(139,139,139,.45);
+  border:5px solid transparent;
+  border-image:url(../mc-gui/slot_frame.png) 16 fill stretch;
+  image-rendering:pixelated;
+}
+.inv-cell:hover{filter:brightness(1.18)}
+.inv-cell.selected{outline:2px solid #fff;outline-offset:-4px;filter:brightness(1.2)}
+.inv-cell.disabled{opacity:.45;cursor:not-allowed}
+.inv-cell.disabled:hover{filter:none}
+.inv-panel-header .sp{flex:1}
+.inv-search-row .icon{font-size:14px;flex-shrink:0}
+.inv-search-row input{flex:1;min-width:0;padding:6px 10px;background:#000;border:2px solid #a0a0a0;outline:none;font-family:inherit;font-size:13px;color:#e0e0e0}
+.inv-tab{padding:4px 11px;font-family:inherit;font-size:12px;background:#8b8b8b;cursor:pointer;color:#fff;letter-spacing:1px;text-shadow:1px 1px 0 #3f3f3f;border:2px solid #565656;box-shadow:inset 1px 1px 0 #b0b0b0,inset -1px -1px 0 #565656}
+.inv-tab:hover{background:#a0a0a0}
+.inv-tab.active{background:#4f7d2a;border-color:#2f4d18}
+.inv-cell canvas{width:82%;height:82%;image-rendering:pixelated;pointer-events:none;display:block}
+.inv-cell .cnt{position:absolute;bottom:0;right:2px;font-family:monospace;font-size:11px;font-weight:bold;color:#fff;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;pointer-events:none}
+.inv-empty{grid-column:1/-1;padding:30px;text-align:center;color:var(--muted);font-size:13px}
+.inv-craft-section{background:#c6c6c6;border-bottom:2px solid #8b8b8b;padding:6px 12px 10px;flex-shrink:0}
+.craft-row{display:flex;align-items:center;gap:12px;justify-content:center}
+.craft-grid{display:grid;grid-template-columns:repeat(3,44px);gap:2px}
+.craft-arrow{font-size:24px;color:#565656;font-weight:bold}
+.craft-result{display:flex;flex-direction:column;gap:4px}
+.craft-result .inv-cell{width:52px;height:52px;aspect-ratio:auto;background:rgba(139,139,139,.45)}
+.inv-recipe-section{background:#c6c6c6;border-bottom:2px solid #8b8b8b;flex-shrink:0;max-height:180px;display:flex;flex-direction:column}
+.inv-recipe-list{padding:4px 12px 8px;display:flex;flex-wrap:wrap;gap:5px;overflow-y:auto;max-height:150px}
+.recipe-chip{display:flex;align-items:center;gap:5px;padding:4px 8px 4px 4px;background:#8b8b8b;border:2px solid #565656;box-shadow:inset 1px 1px 0 #b0b0b0,inset -1px -1px 0 #565656;cursor:pointer;font-size:11px;font-family:inherit;color:#fff;text-shadow:1px 1px 0 #3f3f3f}
+.recipe-chip:hover{background:#a0a0a0}
+.recipe-chip canvas{width:22px;height:22px;image-rendering:pixelated;flex-shrink:0}
+.inv-armor-section{background:#c6c6c6;border-bottom:2px solid #8b8b8b;padding-bottom:6px;flex-shrink:0}
+.inv-armor-row{padding:0 12px;display:flex;gap:5px;justify-content:center}
+.inv-armor-row .inv-cell{width:44px;height:44px;aspect-ratio:auto;background:rgba(139,139,139,.45);opacity:.6;cursor:not-allowed}
+.inv-armor-row .inv-cell:hover{filter:none}
+.inv-armor-row .inv-cell .armor-icon{font-size:20px;color:#565656;pointer-events:none}
+.inv-player-body{flex:1;overflow-y:auto;background:#c6c6c6;min-height:0}
+.inv-player-section{display:flex;gap:12px;padding:10px 12px 6px;align-items:center;background:#c6c6c6;border-bottom:1px solid #8b8b8b}
+.inv-player-preview{width:90px;height:150px;background:#8b8b8b;border:2px solid #565656;box-shadow:inset 2px 2px 0 #6a6a6a;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.inv-player-stats{flex:1;display:flex;flex-direction:column;gap:6px;font-size:12px;font-family:monospace;color:#3f3f3f}
+.inv-player-stats .row{display:flex;justify-content:space-between}
+.inv-player-stats .row b{color:#1f4d0a}
+.inv-hint{font-size:11px;color:#3f3f3f;text-align:center;padding:8px 12px;border-top:1px solid #8b8b8b;flex-shrink:0;line-height:1.7}
+.inv-cursor{position:fixed;pointer-events:none;z-index:120;width:46px;height:46px;display:none;transform:translate(-50%,-50%);filter:drop-shadow(2px 2px 0 rgba(0,0,0,.55))}
+.inv-cursor canvas{width:100%;height:100%;image-rendering:pixelated;display:block}
+.inv-cursor .cnt{position:absolute;bottom:-2px;right:0;font-family:monospace;font-size:12px;font-weight:bold;color:#fff;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
+
+#deathScreen{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(120,20,20,.55);pointer-events:none}
+#deathScreen.hidden{display:none}
+#deathScreen h2{color:#fff;font-size:38px;letter-spacing:8px;text-shadow:3px 3px 0 #4a0000;margin-bottom:10px}
+#deathScreen p{color:#ffe8e8;font-size:14px}
+#loadingScreen{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(180deg,#1a2a3a,#0a1520);color:#fff}
+#loadingScreen.hidden{display:none}
+#loadingScreen .title{font-size:28px;letter-spacing:8px;margin-bottom:30px}
+#loadingScreen .bar-outer{width:320px;height:16px;background:rgba(0,0,0,.4);border:2px solid #4a4a3a;position:relative;overflow:hidden}
+#loadingScreen .bar-fill{height:100%;background:linear-gradient(90deg,#8fd94f,#4a9e3a);transition:width .15s;width:0}
+#loadingScreen .status{margin-top:16px;font-size:13px;color:#8fd94f;font-family:monospace}
+#mobileControls{position:fixed;inset:0;z-index:17;pointer-events:none;display:none}
+#mobileControls.show{display:block}
+#mobileControls *{pointer-events:auto}
+#moveJoystick{position:absolute;bottom:calc(80px + env(safe-area-inset-bottom));left:24px;width:130px;height:130px;border-radius:50%;background:rgba(30,30,20,.35);border:3px solid rgba(255,255,255,.35);touch-action:none}
+#moveJoystick .stick{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(143,217,79,.65);border:2px solid rgba(255,255,255,.85);transform:translate(-50%,-50%)}
+#mobileRight{position:absolute;bottom:calc(80px + env(safe-area-inset-bottom));right:20px;display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+.m-btn{width:64px;height:64px;border-radius:50%;background:rgba(30,30,20,.55);color:#fff;border:2px solid rgba(255,255,255,.5);font-size:24px;display:flex;align-items:center;justify-content:center;font-family:inherit;font-weight:bold;touch-action:none}
+.m-btn:active{background:rgba(143,217,79,.7);transform:scale(.94)}
+.m-btn.small{width:52px;height:52px;font-size:18px}
+.m-row{display:flex;gap:10px}
+#mobileTopRight{position:absolute;top:calc(14px + env(safe-area-inset-top));right:18px;display:flex;gap:8px}
+#mobileTopRight .m-btn{width:44px;height:44px;font-size:18px}
+#mobileLookArea{position:absolute;right:0;top:0;bottom:180px;left:180px;background:transparent}
+@media (max-width:640px){
+  .screen-title{font-size:28px;letter-spacing:6px}
+  .mc-btn{min-width:220px;font-size:14px;padding:12px 24px}
+  .form-row{flex-wrap:wrap}.form-row>label{width:100%}
+  .settings-layout{flex-direction:column}
+  .settings-tabs{width:100%;flex-direction:row;overflow-x:auto;border-right:none;border-bottom:2px solid var(--bd2)}
+  .tab-btn{border-left:none;border-bottom:4px solid transparent}
+  .tab-btn.active{border-left-color:transparent;border-bottom-color:var(--ac)}
+  #chatBox,#chatInput{width:calc(100vw - 32px);max-width:none;bottom:calc(200px + env(safe-area-inset-bottom))}
+  #chatInput{bottom:calc(170px + env(safe-area-inset-bottom))}
+  #tips{display:none !important}
+  .slot{width:46px;height:46px}.slot canvas{width:32px;height:32px}
+  .inv-window{flex-direction:column;max-height:88vh;overflow-y:auto;gap:8px}
+  .inv-panel.creative,.inv-panel.player{width:min(96vw,520px)}
+  .inv-cell .cnt{font-size:9px}
+  .inv-tab{font-size:11px;padding:3px 8px}
+}
+
+  /* ═══════════════════════════════════════════════════
+     ★ 原版 26.3 主菜单（对照 Java Edition 标题界面）
+       jar 里 gui/title/panorama_* 是 1×1 占位，没有真全景图，
+       这里用分层渐变 + 缓慢推进动画模拟那种「世界在转」的观感。
+     ═══════════════════════════════════════════════════ */
+  .mc-title-screen{
+    display:flex;align-items:center;justify-content:flex-start;
+    flex-direction:column;overflow:hidden;background:#000;
+  }
+  .mc-pano{position:absolute;inset:0;overflow:hidden}
+  .mc-pano-sky{
+    position:absolute;left:-12%;right:-12%;top:-14%;height:78%;
+    background:linear-gradient(#6f9ff0 0%,#88b2f5 45%,#bcd8ff 72%,#d9e9ff 100%);
+    animation:panoDrift 60s ease-in-out infinite alternate;
+  }
+  .mc-pano-hills{
+    position:absolute;left:-16%;right:-16%;top:34%;height:52%;
+    background:
+      radial-gradient(120% 80% at 18% 100%, #4f7a33 0 38%, transparent 39%),
+      radial-gradient(90% 70% at 46% 108%, #3f6629 0 40%, transparent 41%),
+      radial-gradient(110% 74% at 78% 104%, #55833a 0 36%, transparent 37%),
+      linear-gradient(transparent 42%, #6d9a45 43%, #5b8438 100%);
+    animation:panoDrift 48s ease-in-out infinite alternate-reverse;
+  }
+  .mc-pano-ground{
+    position:absolute;left:-12%;right:-12%;bottom:-6%;height:34%;
+    background:linear-gradient(#7c5a37 0%,#6a4a2c 40%,#523920 100%);
+    box-shadow:0 -6px 0 rgba(0,0,0,.18) inset;
+  }
+  .mc-pano-vignette{
+    position:absolute;inset:0;
+    background:radial-gradient(120% 90% at 50% 42%, transparent 45%, rgba(0,0,0,.45) 100%);
+    pointer-events:none;
+  }
+  @keyframes panoDrift{
+    from{transform:scale(1.02) translateX(-2%)}
+    to{transform:scale(1.12) translateX(2%)}
+  }
+  .mc-title-body{
+    position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;
+    padding-top:6vh;width:100%;
+  }
+  .mc-logo-wrap{position:relative;margin-bottom:26px}
+  .mc-logo{width:min(52vw,560px);display:block;image-rendering:pixelated;
+    filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
+  .mc-edition{width:min(26vw,280px);display:block;margin:-6px auto 0;image-rendering:pixelated}
+  .mc-splash{
+    position:absolute;right:-6%;bottom:6%;transform:rotate(-18deg);
+    font-family:"Comic Sans MS","PingFang SC",sans-serif;font-size:15px;font-weight:700;
+    color:#ffff3f;text-shadow:2px 2px 0 #3f3f00;white-space:nowrap;
+    animation:splashPulse 0.9s ease-in-out infinite alternate;
+  }
+  @keyframes splashPulse{from{transform:rotate(-18deg) scale(1)}to{transform:rotate(-18deg) scale(1.08)}}
+  .mc-menu{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
+  /* 原版按钮：200×20 贴图按 2 倍渲染，九宫格拉伸 */
+  .mc-mbtn{
+    width:min(60vw,400px);height:40px;cursor:pointer;
+    font-family:inherit;font-size:16px;letter-spacing:.5px;color:#fff;
+    text-shadow:2px 2px 0 #3f3f3f;
+    background:#6b6b6b;border:2px solid #000;
+    border-image:url(../mc-gui/w_button.png) 2 fill / 4px / 0 stretch;
+    image-rendering:pixelated;
+  }
+  .mc-mbtn:hover:not(:disabled){
+    border-image-source:url(../mc-gui/w_button_highlighted.png);
+    color:#ffffa0;
+  }
+  .mc-mbtn:active:not(:disabled){transform:translateY(1px)}
+  .mc-mbtn:disabled{
+    border-image-source:url(../mc-gui/w_button_disabled.png);
+    color:#a0a0a0;text-shadow:2px 2px 0 #383838;cursor:not-allowed;
+  }
+  .mc-mbtn.primary{color:#fff}
+  .mc-menu-icons{display:flex;gap:8px;margin:2px 0}
+  .mc-iconbtn{
+    width:40px;height:40px;cursor:pointer;font-size:18px;color:#fff;
+    background:#6b6b6b;border:2px solid #000;
+    border-image:url(../mc-gui/w_button.png) 2 fill / 4px / 0 stretch;
+    text-shadow:2px 2px 0 #3f3f3f;image-rendering:pixelated;
+  }
+  .mc-iconbtn:hover{border-image-source:url(../mc-gui/w_button_highlighted.png)}
+  .mc-menu-row{display:flex;gap:8px;width:min(60vw,400px)}
+  .mc-menu-row .mc-mbtn{width:100%}
+  .mc-menu-footer{
+    position:absolute;left:0;right:0;bottom:6px;z-index:3;
+    display:flex;justify-content:space-between;padding:0 10px;
+    font-size:11.5px;color:#e0e0e0;text-shadow:1px 1px 0 #000;
+  }
+
+  /* ═══ 物品栏：按原版 inventory 面板（#c6c6c6 底 + 凹凸边框 + #8b8b8b 凹槽）═══ */
+  .inv-panel.player{
+    background:#c6c6c6;color:#404040;border:2px solid #000;
+    box-shadow:inset 2px 2px 0 #fff,inset -2px -2px 0 #555;
+    padding:8px 8px 10px;
+  }
+  .inv-panel.player .inv-panel-header{
+    background:transparent;color:#404040;border:0;
+    text-shadow:none;font-size:13px;padding:0 0 6px;
+  }
+  .inv-panel.player .inv-panel-header .icon-btn{color:#404040;border-color:#8b8b8b;background:#d4d4d4}
+  .inv-panel.player .inv-cell{
+    background:#8b8b8b;border:0;border-radius:0;
+    box-shadow:inset 2px 2px 0 #373737,inset -2px -2px 0 #ffffff;
+    width:32px;height:32px;
+  }
+  .inv-panel.player .inv-grid-9{gap:4px}
+  .inv-panel.player .vanilla-label{display:none}
+  .inv-panel.player .inv-hint{color:#5a5a5a;text-shadow:none}
+  .inv-panel.player .craft-result .inv-cell{box-shadow:inset 2px 2px 0 #373737,inset -2px -2px 0 #fff}
+  .inv-panel.player .inv-section-title{color:#3a3a3a}
+  .inv-panel.player .craft-arrow{color:#6a6a6a}
+
+  /* ═══ 设置 / 选项：原版那种深灰底 + 原版按钮 ═══ */
+  #settingsScreen .panel{
+    background:#c6c6c6;color:#404040;border:2px solid #000;
+    box-shadow:inset 2px 2px 0 #fff,inset -2px -2px 0 #555;
+  }
+  #settingsScreen .panel-header{background:transparent;color:#404040;border-bottom:2px solid #8b8b8b;text-shadow:none}
+  #settingsScreen .panel-header strong{color:#404040}
+  #settingsScreen .form-row label{color:#404040}
+  #settingsScreen .icon-btn{color:#404040;background:#d4d4d4;border-color:#8b8b8b}
+  #settingsScreen .mc-btn{border-image:url(../mc-gui/w_button.png) 2 fill / 4px / 0 stretch;
+    background:#6b6b6b;color:#fff;text-shadow:2px 2px 0 #3f3f3f;border:2px solid #000}
+
+
+  /* 原版坐标：盔甲列在左、玩家立绘居中偏左、2×2 合成与结果在右 */
+  .inv-panel.player .vanilla-top{flex-direction:row-reverse;align-items:flex-start;gap:10px}
+  .inv-panel.player .vanilla-craft{flex:0 0 auto}
+  .inv-panel.player .vanilla-right{flex-direction:row;align-items:flex-start;gap:6px}
+  .inv-panel.player .armor-col{order:0}
+  .inv-panel.player .inv-player-preview{order:1}
+  .inv-panel.player .offhand-slot{order:2;margin-top:34px}
+  /* 配方书：原版是点一下书才展开，默认收起，别把面板撑大 */
+  .inv-panel.player .inv-recipe-section{display:none}
+  .inv-panel.player .inv-recipe-section.open{display:block}
+  .inv-panel.player .inv-recipe-list{max-height:120px;overflow:auto}
+  /* 快捷栏那一行按原版做个浅色底 */
+  .inv-panel.player #invGridHotbar{
+    background:#b0b0b0;box-shadow:inset 2px 2px 0 #8b8b8b,inset -2px -2px 0 #e0e0e0;
+    padding:2px;margin-top:4px;
+  }
+  /* 主菜单背景：给草地和泥土加像素块纹理，别是一条直边 */
+  .mc-pano-hills{
+    background-image:
+      repeating-linear-gradient(90deg,rgba(0,0,0,.05) 0 8px,rgba(255,255,255,.04) 8px 16px),
+      repeating-linear-gradient(0deg,rgba(0,0,0,.06) 0 8px,transparent 8px 16px),
+      radial-gradient(120% 80% at 18% 100%, #4f7a33 0 38%, transparent 39%),
+      radial-gradient(90% 70% at 46% 108%, #3f6629 0 40%, transparent 41%),
+      radial-gradient(110% 74% at 78% 104%, #55833a 0 36%, transparent 37%),
+      linear-gradient(transparent 42%, #6d9a45 43%, #5b8438 100%);
+  }
+  .mc-pano-ground{
+    background-image:
+      repeating-linear-gradient(90deg,rgba(0,0,0,.10) 0 10px,rgba(255,255,255,.05) 10px 20px),
+      repeating-linear-gradient(0deg,rgba(0,0,0,.12) 0 10px,transparent 10px 20px),
+      linear-gradient(#7c5a37 0%,#6a4a2c 40%,#523920 100%);
+  }
+
+
+  .inv-panel.player .craft-title{
+    font-size:12.5px;color:#404040;margin-bottom:4px;letter-spacing:1px;
+  }
+
+
+  /* 真·原版全景：6 张 panorama 里的 4 张侧面按 front/right/back/left 拼成 360° 环，
+     横向无限平移就是原版主菜单那种「世界在慢慢转」的效果（不是渐变仿制） */
+  .mc-pano{position:absolute;inset:0;overflow:hidden;background:#000}
+  /* 环图 4:1（4 张 90° 面拼接），按视口高度等比放大：一份 = 400vh 宽 × 100vh 高，
+     平移一整份就是 360°，首尾无缝，也不会有纵向拉伸 */
+  .mc-pano-track{
+    position:absolute;top:0;left:0;height:100vh;width:800vh;
+    background:url(../mc-gui/pano_strip.png) repeat-x 0 50%;
+    background-size:400vh 100vh;
+    animation:panoSpin 300s linear infinite;
+    will-change:transform;
+  }
+  @keyframes panoSpin{from{transform:translateX(0)}to{transform:translateX(-400vh)}}
+  .mc-pano-vignette{
+    position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(120% 95% at 50% 45%,transparent 40%,rgba(0,0,0,.42) 100%);
+  }
+
+
+  /* 玩家立绘区按原版：黑色底、50×72（2 倍 = 100×144 会太大，这里用 50×72 逻辑尺寸） */
+  .inv-panel.player .inv-player-preview{
+    background:#000;width:50px;height:72px;overflow:hidden;
+    box-shadow:inset 0 0 0 1px #555;display:flex;align-items:flex-end;justify-content:center;
+  }
+  .inv-panel.player .inv-player-preview canvas{width:44px;height:70px;display:block}
+  /* 合成箭头：原版是 12×15 的箭头像素图，这里用 CSS 画一个等比箭头 */
+  .inv-panel.player .craft-arrow{
+    font-size:0;width:24px;height:20px;position:relative;margin:0 8px;
+    background:#8b8b8b;
+    clip-path:polygon(0 35%,55% 35%,55% 10%,100% 50%,55% 90%,55% 65%,0 65%);
+    box-shadow:none;
+  }
+
+
+  /* 原版排布：「合成」标题单独一行，下面才是 2×2 → 箭头 → 结果 */
+  .inv-panel.player .vanilla-craft{display:flex;flex-direction:column;align-items:flex-start}
+  .inv-panel.player .craft-row{display:flex;align-items:center;gap:10px}
+
+  /* ══════════════════════════════════════════════════════════════
+     ★ 原版 GUI 布局层
+     所有原版界面都按「GUI 像素」摆坐标（按钮 200×20、列距 160、行距 24…），
+     整层再用 zoom 做整数倍放大 —— 和原版 guiScale 是同一套算法：
+     取最大的 s 使 ceil(w/s)≥320 且 ceil(h/s)≥240。
+     用 zoom 而不是 transform，是因为 zoom 会按放大后的字号重新栅格化文本，
+     8px 的字放大 3 倍仍然锐利；transform 只会把 8px 的位图糊开。
+     按钮/滑条/输入框全部贴 jar 里的 sprites/widget 贴图，九宫格参数抄原版
+     blitNineSliced(..., 20, 4, 200, 20)：左右各 20、上下各 4。
+     ══════════════════════════════════════════════════════════════ */
+  #guiLayer{
+    position:fixed;left:0;top:0;z-index:41;pointer-events:none;overflow:hidden;
+    font-family:"Minecraft","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    font-size:8px;line-height:10px;color:#fff;
+  }
+  .vscreen{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:auto;overflow:hidden}
+  .vscreen.hidden{display:none}
+  /* .vform 也带 display:flex，得用更高优先级保证 hidden 仍然生效 */
+  #guiLayer .vscreen.hidden{display:none}
+  /* 原版菜单底色 = fillGradient(0xC0101010 → 0xD0101010) */
+  .vmenu-bg{position:absolute;inset:0;background:linear-gradient(180deg,rgba(16,16,16,.75),rgba(16,16,16,.82))}
+  /* 原版暂停会把世界模糊掉（renderBlurredBackground）。放在 z-index:13 ——
+     比 HUD（15~22）低，所以热键栏/血条仍然清晰，只有世界被糊掉，跟原版一致 */
+  #guiBlur{position:fixed;inset:0;z-index:13;pointer-events:none;display:none;
+    background:rgba(0,0,0,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  .vt{color:#fff;text-shadow:1px 1px 0 #3f3f3f;font-size:8px;line-height:10px;white-space:nowrap}
+  .vt.gray{color:#a0a0a0}
+  .vt.yellow{color:#ffff55}
+  .vt.title{font-size:16px;line-height:16px;text-shadow:2px 2px 0 #3f3f3f}
+  .vtitlebar{position:absolute;left:0;right:0;top:15px;text-align:center;pointer-events:none}
+  .vcenter{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+  .vcol{display:flex;flex-direction:column;gap:4px;align-items:center}
+  .vrow{display:flex;gap:4px;align-items:center}
+  /* —— 按钮 —— */
+  .vbtn{
+    position:relative;width:200px;height:20px;box-sizing:border-box;
+    border-style:solid;border-width:4px 20px;border-color:transparent;
+    border-image:url(../mc-gui/widget/button.png) 4 20 fill stretch;
+    background:none;padding:0;margin:0;color:#fff;
+    font-family:inherit;font-size:8px;line-height:12px;text-shadow:1px 1px 0 #3f3f3f;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;overflow:hidden;outline:none;
+  }
+  .vbtn:hover{border-image-source:url(../mc-gui/widget/button_highlighted.png)}
+  .vbtn:active{border-image-source:url(../mc-gui/widget/button_highlighted.png)}
+  .vbtn:disabled{border-image-source:url(../mc-gui/widget/button_disabled.png);color:#a0a0a0;cursor:default}
+  .vbtn.w98{width:98px}
+  .vbtn.w150{width:150px}
+  .vbtn.w60{width:60px}
+  /* 20×20 图标按钮（原版标题界面的语言 / 无障碍）：图标画在 border-image 之上，
+     所以必须是子元素 —— border-image 的 fill 会把 background 盖住 */
+  .vbtn.icon20{
+    width:20px;border-width:4px 4px;border-image-slice:4 4 fill;
+  }
+  .vbtn.icon20 i{
+    display:block;width:15px;height:15px;flex:0 0 15px;
+    background-repeat:no-repeat;background-position:center;background-size:15px 15px;
+    image-rendering:pixelated;pointer-events:none;
+  }
+  /* —— 滑条 —— */
+  .vslider{
+    position:relative;width:200px;height:20px;box-sizing:border-box;cursor:pointer;
+    background:url(../mc-gui/widget/slider.png) 0 0/100% 100% no-repeat;
+    image-rendering:pixelated;user-select:none;touch-action:none;
+  }
+  .vslider:hover{background-image:url(../mc-gui/widget/slider_highlighted.png)}
+  .vslider .knob{
+    position:absolute;top:0;left:0;width:8px;height:20px;
+    background:url(../mc-gui/widget/slider_handle.png) 0 0/100% 100% no-repeat;
+  }
+  .vslider:hover .knob{background-image:url(../mc-gui/widget/slider_handle_highlighted.png)}
+  .vslider .lab{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+  /* —— 输入框 —— */
+  .vfield{
+    width:200px;height:20px;box-sizing:border-box;border:0;padding:0 4px;
+    background:url(../mc-gui/widget/text_field.png) 0 0/100% 100% no-repeat;
+    color:#fff;font-family:inherit;font-size:8px;text-shadow:1px 1px 0 #3f3f3f;
+    outline:none;image-rendering:pixelated;
+  }
+  .vfield:focus{background-image:url(../mc-gui/widget/text_field_highlighted.png)}
+  .vfield::placeholder{color:#808080}
+  /* —— 选项两列网格：原版 left = W/2-155、right = W/2+5、150×20、行距 24 —— */
+  .vgrid{
+    position:absolute;left:calc(50% - 155px);top:32px;
+    display:grid;grid-template-columns:150px 150px;gap:4px 10px;align-items:center;
+  }
+  .vgrid > .vbtn,.vgrid > .vslider{width:150px}
+  /* —— 标题界面 —— */
+  #titleBg{position:fixed;inset:0;z-index:39;background:#000;overflow:hidden}
+  #titleBg.hidden{display:none}
+  #titleLogo{position:absolute;width:256px;height:64px;image-rendering:pixelated;pointer-events:none}
+  #titleEdition{position:absolute;width:128px;height:16px;image-rendering:pixelated;opacity:.85;pointer-events:none}
+  #titleSplash{
+    position:absolute;color:#ffff00;font-size:8px;line-height:10px;white-space:nowrap;
+    text-shadow:1px 1px 0 #3f3f3f;transform-origin:0 50%;pointer-events:none;
+  }
+  #titleBtnCol{position:absolute;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+  #titleIconRow{position:absolute;display:flex;gap:2px}
+  #titleFooter{position:absolute;left:2px;bottom:2px;font-size:8px;line-height:10px;color:#a0a0a0;text-shadow:1px 1px 0 #3f3f3f}
+  #titleCopyright{position:absolute;right:2px;bottom:2px;font-size:8px;line-height:10px;color:#a0a0a0;text-shadow:1px 1px 0 #3f3f3f}
+  /* —— 死亡界面 —— */
+  .vdeath-bg{position:absolute;inset:0;background:linear-gradient(180deg,rgba(96,0,0,.62),rgba(0,0,0,.58))}
+  #deathTitle{position:absolute;left:0;right:0;text-align:center;color:#fff;font-size:16px;line-height:16px;text-shadow:2px 2px 0 #3f3f3f}
+
+  /* ══════════════════════════════════════════════════════════════
+     列表 / 表单类界面（选择世界、多人游戏、创建世界、创建房间）
+     DOM 结构不动，只把外观换成原版控件：暗底列表 + 8px 白字 + 原版按钮
+     ══════════════════════════════════════════════════════════════ */
+  #guiLayer .vform{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    /* 原版菜单底色：整块暗色渐变，盖住页面底纹 */
+    background:linear-gradient(180deg,rgba(16,16,16,.75),rgba(16,16,16,.82));
+  }
+  #guiLayer .vform .panel{
+    width:316px;height:calc(100% - 44px);min-height:0;display:flex;flex-direction:column;
+    background:rgba(0,0,0,.55);border:1px solid #000;overflow:hidden;padding:0;
+  }
+  /* 列表容器：默认不带背景/内边距，条目自己画 */
+  #guiLayer #roomList,
+  #guiLayer #worldList,
+  #guiLayer #saveListForRoom{
+    flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:2px;
+    display:block;background:transparent;gap:0;
+  }
+  #guiLayer .vform .panel-header{
+    display:flex;align-items:center;gap:2px;padding:3px 4px;flex:0 0 auto;
+    background:rgba(0,0,0,.32);border-bottom:1px solid #000;
+    font-size:8px;line-height:10px;color:#fff;text-shadow:1px 1px 0 #3f3f3f;
+    white-space:nowrap;
+  }
+  #guiLayer .vform .panel-header strong{font-weight:normal;font-size:8px;line-height:10px}
+  #guiLayer .vform .sp{flex:1}
+  #guiLayer .vform .panel-body{flex:1;min-height:0;overflow-y:auto;padding:5px 6px}
+  #guiLayer .vform .icon-btn{
+    width:12px;height:12px;min-width:0;padding:0;flex:0 0 12px;
+    border:1px solid #000;background:#707070;color:#fff;font-size:8px;line-height:10px;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;text-shadow:none;
+  }
+  #guiLayer .vform .icon-btn:hover{background:#7d7d7d}
+  /* 列表条目：原版那种 32px 图标 + 两行字 + 右侧按钮 */
+  #guiLayer .vform .world-card,
+  #guiLayer .vform .room-card,
+  #guiLayer .vform .save-card{
+    display:flex;align-items:center;gap:4px;padding:2px 3px;min-height:36px;
+    border-bottom:1px solid rgba(0,0,0,.55);cursor:pointer;
+  }
+  #guiLayer .vform .world-card:hover,
+  #guiLayer .vform .room-card:hover,
+  #guiLayer .vform .save-card:hover{background:rgba(255,255,255,.12)}
+  #guiLayer .vform .save-card.selected{background:rgba(255,255,255,.2)}
+  #guiLayer .vform .world-thumb,
+  #guiLayer .vform .room-icon,
+  #guiLayer .vform .save-thumb{
+    width:32px;height:32px;flex:0 0 32px;display:flex;align-items:center;justify-content:center;
+    background:#141414;border:1px solid #000;font-size:12px;line-height:12px;
+    image-rendering:pixelated;
+  }
+  #guiLayer .vform .world-info,
+  #guiLayer .vform .room-info,
+  #guiLayer .vform .save-info{flex:1;min-width:0}
+  #guiLayer .vform .world-info .name,
+  #guiLayer .vform .room-info .name,
+  #guiLayer .vform .save-info .name{
+    font-size:8px;line-height:10px;color:#fff;text-shadow:1px 1px 0 #3f3f3f;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  #guiLayer .vform .meta{
+    display:flex;flex-wrap:wrap;gap:0 6px;font-size:8px;line-height:10px;
+    color:#a0a0a0;text-shadow:1px 1px 0 #3f3f3f;overflow:hidden;
+  }
+  #guiLayer .vform .meta .tag{color:#ffff55}
+  #guiLayer .vform .meta .tag.creative{color:#55ffff}
+  #guiLayer .vform .meta .tag.hardcore{color:#ff5555}
+  #guiLayer .vform .meta .players.full{color:#ff5555}
+  #guiLayer .vform .world-actions-card,
+  #guiLayer .vform .room-actions{display:flex;gap:2px;flex:0 0 auto}
+  #guiLayer .vform .world-empty,
+  #guiLayer .vform .room-empty{
+    padding:14px 4px;text-align:center;font-size:8px;line-height:12px;color:#a0a0a0;
+    text-shadow:1px 1px 0 #3f3f3f;
+  }
+  #guiLayer .vform .world-empty .hint,
+  #guiLayer .vform .room-empty .hint{color:#707070}
+  #guiLayer .vform .room-empty .cloud-icon{font-size:16px;line-height:18px}
+  /* 原版按钮：主按钮 150 宽，卡片里的小按钮 52 宽 */
+  #guiLayer .vform .btn-row{display:flex;gap:4px;justify-content:center}
+  #guiLayer .mc-btn{
+    width:150px;height:20px;box-sizing:border-box;min-width:0;
+    border-style:solid;border-width:4px 20px;border-color:transparent;
+    border-image:url(../mc-gui/widget/button.png) 4 20 fill stretch;
+    background:none;padding:0;margin:0;color:#fff;
+    font-family:inherit;font-size:8px;line-height:12px;text-shadow:1px 1px 0 #3f3f3f;
+    display:inline-flex;align-items:center;justify-content:center;
+    cursor:pointer;filter:none;transform:none;letter-spacing:0;
+  }
+  #guiLayer .mc-btn:hover{border-image-source:url(../mc-gui/widget/button_highlighted.png);filter:none}
+  #guiLayer .mc-btn:active{transform:none}
+  #guiLayer .mc-btn:disabled{border-image-source:url(../mc-gui/widget/button_disabled.png);color:#a0a0a0;cursor:default}
+  #guiLayer .mc-btn.small{width:52px;border-width:4px 8px;border-image-slice:4 8 fill}
+  #guiLayer .mc-btn.danger{color:#fff}
+  /* 表单行 */
+  #guiLayer .form-row{display:flex;align-items:center;gap:4px;margin:3px 0;padding:0;
+    font-size:8px;line-height:10px}
+  #guiLayer .form-row > label{
+    width:56px;flex:0 0 56px;color:#fff;text-shadow:1px 1px 0 #3f3f3f;
+    font-size:8px;line-height:10px;font-weight:normal;
+  }
+  #guiLayer .form-row input[type=text]{
+    flex:1;height:20px;box-sizing:border-box;border:0;padding:0 4px;
+    background:url(../mc-gui/widget/text_field.png) 0 0/100% 100% no-repeat;
+    color:#fff;font-family:inherit;font-size:8px;line-height:10px;
+    text-shadow:1px 1px 0 #3f3f3f;outline:none;
+  }
+  #guiLayer .form-row input[type=text]:focus{
+    background-image:url(../mc-gui/widget/text_field_highlighted.png);
+  }
+  #guiLayer .btn-group{display:flex;gap:2px;flex-wrap:wrap;flex:1}
+  #guiLayer .option-btn,
+  #guiLayer .toggle-btn{
+    height:20px;min-width:40px;box-sizing:border-box;padding:0;
+    border-style:solid;border-width:4px 8px;border-color:transparent;
+    border-image:url(../mc-gui/widget/button.png) 4 8 fill stretch;
+    background:none;color:#fff;font-family:inherit;font-size:8px;line-height:12px;
+    text-shadow:1px 1px 0 #3f3f3f;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;
+  }
+  #guiLayer .option-btn:hover,
+  #guiLayer .toggle-btn:hover{border-image-source:url(../mc-gui/widget/button_highlighted.png)}
+  #guiLayer .option-btn.active{background:rgba(255,255,255,.16);color:#ffff55}
+  #guiLayer .toggle-btn .knob{display:none}
+  #guiLayer .toggle-btn .label{pointer-events:none}
+  #guiLayer .save-list{
+    max-height:90px;overflow-y:auto;border:1px solid #000;background:rgba(0,0,0,.4);
+  }
+  /* 方块纪元：生存反馈与可访问性 */
+  #hurtOverlay{position:fixed;inset:0;z-index:13;pointer-events:none;display:none;background:radial-gradient(ellipse at center,transparent 35%,rgba(180,15,10,.66));opacity:0;transition:opacity .22s}
+  #hurtOverlay.flash{opacity:1;transition:none}
+  #oxygenBar{position:fixed;right:calc(50% - 182px);bottom:calc(78px + env(safe-area-inset-bottom,0px));width:162px;height:18px;z-index:15;display:none;pointer-events:none}
+  #xpLevel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(57px + env(safe-area-inset-bottom,0px));z-index:16;color:#80ff20;font:bold 19px monospace;text-shadow:2px 2px 0 #183f00;pointer-events:none;display:none}
+  #targetInfo{position:fixed;left:50%;top:calc(50% + 25px);transform:translateX(-50%);z-index:19;color:#fff;font:12px monospace;text-shadow:1px 1px 0 #000;pointer-events:none;display:none;text-align:center}
+  #saveState{display:inline-block;margin-left:4px;color:#aaa;font-size:8px;text-shadow:1px 1px 0 #3f3f3f}
+  #guideScreen .panel{width:540px}
+  #guideScreen .guide-body{padding:12px 18px;max-height:70vh;overflow:auto;color:#fff;text-shadow:1px 1px 0 #3f3f3f;font-size:8px;line-height:14px;user-select:text}
+  #guideScreen h3{font-size:11px;color:#ffff55;margin:8px 0 4px}
+  #guideScreen kbd{border:1px solid #aaa;background:#555;padding:0 3px;color:#fff;font:inherit}
+  #backupInput{display:none}
+  .mobile-active{background:rgba(143,217,79,.8)!important}
+  @media(max-width:640px){#oxygenBar{right:calc(50% - 180px)}#xpLevel{bottom:64px}#guideScreen .guide-body{max-height:66vh}}

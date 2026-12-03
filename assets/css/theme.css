@@ -1,0 +1,120 @@
+/* ============================================================================
+   红石的小站 · 主题令牌层
+
+   这一层只定义变量，不含任何组件样式。换主题 / 加主题只改这个文件，
+   组件和三张页面都不用动。ui.css 开头会引入本文件，页面无需额外链接。
+
+   用法：给 <html> 加 data-ui-theme="名称" 即可切换；不设则用默认深色极简。
+   注意用的是 data-ui-theme，和老页的 data-theme（boot.js 那套）互不干扰。
+
+   新增主题：照下面 [data-ui-theme="..."] 的写法覆盖变量即可。
+   ========================================================================== */
+
+:root{
+  /* ── 表面 ───────────────────────────────────────────────────────── */
+  --ui-bg:#101211;
+  --ui-bg-2:#141716;
+  --ui-panel:#181b19;
+  --ui-panel-2:#1e2220;
+  --ui-sunk:#141715;
+  --ui-stage:#141715;          /* 3D 视口底色 */
+  --ui-hover:#1e2420;          /* 控件悬停底色 */
+
+  /* ── 文字 ───────────────────────────────────────────────────────── */
+  --ui-ink:#e9eeea;
+  --ui-dim:#a6b0a9;
+  --ui-faint:#76817a;
+  --ui-ink-on-ac:#101211;      /* 主色按钮上的字 */
+
+  /* ── 分隔线 ─────────────────────────────────────────────────────── */
+  --ui-line:#2a302c;
+  --ui-line-hi:#3b443e;
+
+  /* ── 强调色 ─────────────────────────────────────────────────────── */
+  --ui-ac:#9fd3b4;
+  --ui-ac-hi:#b3ddc3;          /* 主色悬停 */
+  --ui-ac-d:#79b795;
+  --ui-ac-s:rgba(159,211,180,.09);
+  --ui-ac-wash:rgba(159,211,180,.06);
+  --ui-ac-line:rgba(159,211,180,.28);
+  --ui-ac-bd:rgba(159,211,180,.3);
+
+  /* ── 语义色 ─────────────────────────────────────────────────────── */
+  --ui-warn:#d9b45e;
+  --ui-warn-s:rgba(217,180,94,.08);
+  --ui-warn-bd:rgba(217,180,94,.3);
+  --ui-dgr:#e08379;
+  --ui-info:#7fb9cf;
+
+  /* ── 效果用的透明色 ─────────────────────────────────────────────── */
+  --ui-checker:rgba(255,255,255,.022);  /* 透明画布棋盘格 */
+  --ui-scrim:rgba(3,6,4,.86);           /* 弹层遮罩 */
+
+  /* ── 字体与尺度 ─────────────────────────────────────────────────── */
+  --ui-sans:"Segoe UI Variable Text","Segoe UI","PingFang SC","HarmonyOS Sans SC","Microsoft YaHei UI",system-ui,sans-serif;
+  --ui-mono:ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,monospace;
+  --ui-r:3px;
+  --ui-r-sm:2px;
+  --ui-r-lg:4px;
+  --ui-top:56px;
+  --ui-tab:44px;
+  --ui-ease:cubic-bezier(.22,1,.36,1);
+}
+
+/* ── 变体：高对比深色 ─────────────────────────────────────────────── */
+[data-ui-theme="contrast"]{
+  --ui-bg:#080a09;
+  --ui-bg-2:#0d100e;
+  --ui-panel:#121613;
+  --ui-panel-2:#1a201c;
+  --ui-sunk:#0b0e0c;
+  --ui-stage:#0b0e0c;
+  --ui-hover:#242d27;
+  --ui-ink:#f5faf6;
+  --ui-dim:#c3cfc6;
+  --ui-faint:#95a399;
+  --ui-line:#3a453d;
+  --ui-line-hi:#58685d;
+  --ui-ac:#b6f0cf;
+  --ui-ac-hi:#d2ffe4;
+  --ui-ac-d:#8ad0a9;
+  --ui-ac-s:rgba(182,240,207,.14);
+  --ui-ac-wash:rgba(182,240,207,.08);
+  --ui-ac-line:rgba(182,240,207,.4);
+  --ui-ac-bd:rgba(182,240,207,.48);
+  --ui-checker:rgba(255,255,255,.04);
+  --ui-scrim:rgba(0,0,0,.9);
+}
+
+/* ── 变体：浅色（按需启用，默认仍是深色极简） ─────────────────────── */
+[data-ui-theme="light"]{
+  --ui-bg:#f4f6f4;
+  --ui-bg-2:#eceff0;
+  --ui-panel:#ffffff;
+  --ui-panel-2:#f7f9f7;
+  --ui-sunk:#eef1ee;
+  --ui-stage:#e9ede9;
+  --ui-hover:#e6ece7;
+  --ui-ink:#1c2520;
+  --ui-dim:#53615a;
+  --ui-faint:#7e8c84;
+  --ui-ink-on-ac:#ffffff;
+  --ui-line:#d8dfd9;
+  --ui-line-hi:#bcc7bf;
+  --ui-ac:#2f8159;
+  --ui-ac-hi:#266b49;
+  --ui-ac-d:#246b49;
+  --ui-ac-s:rgba(47,129,89,.08);
+  --ui-ac-wash:rgba(47,129,89,.05);
+  --ui-ac-line:rgba(47,129,89,.24);
+  --ui-ac-bd:rgba(47,129,89,.3);
+  --ui-warn:#9b6d0e;
+  --ui-warn-s:rgba(155,109,14,.08);
+  --ui-warn-bd:rgba(155,109,14,.3);
+  --ui-dgr:#b5453a;
+  --ui-info:#2b6e8e;
+  --ui-checker:rgba(0,0,0,.045);
+  --ui-scrim:rgba(20,30,24,.4);
+}
+
+/* 系统偏好降级：减少动效由 ui.css 统一处理，这里不重复 */
