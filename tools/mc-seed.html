@@ -143,7 +143,7 @@ td.act button{white-space:nowrap}
     种子结构查找<span>SEED</span>
   </a>
   <span class="sp"></span>
-  <span class="ver">原版 1.21 生成规则</span>
+  <span class="ver">按原版 1.21 结构参数计算</span>
 </header>
 
 <main class="wrap">
@@ -186,9 +186,17 @@ td.act button{white-space:nowrap}
           </div>
         </label>
 
+        <label class="fld">
+          <span>地图中心（X / Z）</span>
+          <div class="grid2">
+            <input type="text" id="cx" value="0" inputmode="numeric" aria-label="中心 X 坐标" placeholder="X">
+            <input type="text" id="cz" value="0" inputmode="numeric" aria-label="中心 Z 坐标" placeholder="Z">
+          </div>
+        </label>
+
         <button class="bt pri go" id="go">查找结构</button>
         <div class="bar" id="bar"><i></i></div>
-        <div class="status" id="status">输入种子后开始查找。范围以 0,0 为中心，单位为方块。</div>
+        <div class="status" id="status">输入种子后开始查找。范围以「地图中心」为准，单位为方块。</div>
       </div>
     </section>
 
@@ -314,6 +322,8 @@ const state = {
   edition: "Java",
   dimension: "overworld",
   side: 1024,
+  cx: 0,
+  cz: 0,
   items: [],
   selected: null,
   filter: new Set(defaultOn("overworld")),
@@ -467,6 +477,12 @@ function start() {
   try { seed = parseSeed($("seed").value); }
   catch (e) { setStatus(e.message, true); $("seed").focus(); return; }
 
+  const cx = Math.round(Number($("cx").value) || 0);
+  const cz = Math.round(Number($("cz").value) || 0);
+  if (!Number.isFinite(cx) || !Number.isFinite(cz)) { setStatus("中心坐标要填数字", true); return; }
+  state.cx = cx;
+  state.cz = cz;
+
   const pois = STRUCTS[state.dimension].map((s) => s[0]).filter((t) => state.filter.has(t));
   if (!pois.length) { setStatus("至少勾选一种结构。", true); return; }
 
@@ -495,6 +511,8 @@ function start() {
     edition: state.edition,
     dimension: state.dimension,
     side: state.side,
+    cx: state.cx,
+    cz: state.cz,
     pois
   });
 }
@@ -512,7 +530,7 @@ function onWorker(e) {
 
   const half = state.side / 2;
   state.items = m.items.filter((it) =>
-    it.x >= -half && it.x <= half && it.z >= -half && it.z <= half
+    Math.abs(it.x - state.cx) <= half && Math.abs(it.z - state.cz) <= half
   );
   state.searched = true;
   state.lastMs = performance.now() - state.t0;
@@ -573,7 +591,7 @@ function toWorld(sx, sy) {
 
 function fitView() {
   const s = Math.min(W, H) / (state.side * 1.12);
-  state.view = { cx: 0, cz: 0, scale: Math.max(0.05, Math.min(1.2, s)) };
+  state.view = { cx: state.cx, cz: state.cz, scale: Math.max(0.02, Math.min(1.2, s)) };
   draw();
 }
 
@@ -621,12 +639,22 @@ function draw() {
   ctx.stroke();
 
   // 搜索范围
-  const [rx, ry] = toScreen(-half, -half);
-  const [rx2, ry2] = toScreen(half, half);
+  const [rx, ry] = toScreen(state.cx - half, state.cz - half);
+  const [rx2, ry2] = toScreen(state.cx + half, state.cz + half);
   ctx.strokeStyle = "rgba(159,211,180,.22)";
   ctx.setLineDash([4, 5]);
   ctx.strokeRect(rx + .5, ry + .5, rx2 - rx, ry2 - ry);
   ctx.setLineDash([]);
+
+  // 中心点
+  if (state.cx || state.cz) {
+    const [mx, my] = toScreen(state.cx, state.cz);
+    ctx.strokeStyle = "rgba(242,247,243,.55)";
+    ctx.beginPath();
+    ctx.moveTo(mx - 5, my); ctx.lineTo(mx + 5, my);
+    ctx.moveTo(mx, my - 5); ctx.lineTo(mx, my + 5);
+    ctx.stroke();
+  }
 
   // 坐标标注
   ctx.fillStyle = "rgba(255,255,255,.30)";
@@ -798,9 +826,10 @@ function renderRows() {
   const tb = $("rows");
   let list = visible().slice();
   const sort = $("sort").value;
+  const d2 = (it) => (it.x - state.cx) ** 2 + (it.z - state.cz) ** 2;
   list.sort(sort === "type"
-    ? (a, b) => a.type.localeCompare(b.type) || (a.x * a.x + a.z * a.z) - (b.x * b.x + b.z * b.z)
-    : (a, b) => (a.x * a.x + a.z * a.z) - (b.x * b.x + b.z * b.z));
+    ? (a, b) => a.type.localeCompare(b.type) || d2(a) - d2(b)
+    : (a, b) => d2(a) - d2(b));
 
   const total = list.length;
   const shown = list.slice(0, ROW_CAP);
@@ -817,7 +846,7 @@ function renderRows() {
     const meta = ALL_TYPES[it.type] || { name: it.type, color: "#9fd3b4" };
     const tr = document.createElement("tr");
     if (state.selected === it) tr.className = "on";
-    const dist = Math.round(Math.hypot(it.x, it.z));
+    const dist = Math.round(Math.hypot(it.x - state.cx, it.z - state.cz));
     tr.innerHTML =
       '<td><span class="nm"><i style="background:' + meta.color + '"></i>' + meta.name + "</span></td>" +
       '<td class="num">' + it.x + "</td>" +

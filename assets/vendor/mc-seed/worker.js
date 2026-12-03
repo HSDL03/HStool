@@ -44,10 +44,12 @@ function boot() {
 self.onmessage = async (ev) => {
   const msg = ev.data || {};
   if (msg.cmd !== 'search') return;
-  const { seed, edition, dimension, side, pois } = msg;
+  const { seed, edition, dimension, side, pois, cx = 0, cz = 0 } = msg;
 
-  const half = side / 2;                 // 方块半径
-  const halfC = Math.ceil(half / CHUNK); // 区块半径
+  const half = side / 2;                        // 方块半径
+  const sx0 = Math.floor((cx - half) / CHUNK);  // 起始区块
+  const sz0 = Math.floor((cz - half) / CHUNK);
+  const halfC = Math.ceil(half / CHUNK);
   const TILE_C = tileChunks(side);
   const total = Math.ceil((halfC * 2) / TILE_C) ** 2;
   let done = 0;
@@ -65,8 +67,8 @@ self.onmessage = async (ev) => {
       },
     };
 
-    for (let z = -halfC; z < halfC; z += TILE_C) {
-      for (let x = -halfC; x < halfC; x += TILE_C) {
+    for (let z = sz0; z < sz0 + halfC * 2; z += TILE_C) {
+      for (let x = sx0; x < sx0 + halfC * 2; x += TILE_C) {
         const res = await getResults({
           params: {
             seed,
@@ -91,7 +93,7 @@ self.onmessage = async (ev) => {
               // entry[0..1] 是区块坐标，换算成该区块中心的方块坐标
               const bx = Math.round(entry[0] * CHUNK + 8);
               const bz = Math.round(entry[1] * CHUNK + 8);
-              if (Math.abs(bx) > half || Math.abs(bz) > half) continue;
+              if (Math.abs(bx - cx) > half || Math.abs(bz - cz) > half) continue;
               const key = type + ':' + bx + ':' + bz;
               if (!map.has(key)) {
                 map.set(key, { type, x: bx, z: bz, meta: entry[2] || null });
