@@ -819,9 +819,8 @@ function buildTerrain(m) {
   return { x: m.x, z: m.z, wBlocks: m.chunksX * 16, hBlocks: m.chunksZ * 16, canvas: cv, ids, w, h };
 }
 
-/* ── 方块图标：把 16px 贴图画成等轴测小方块 ───────────────────────────── */
+/* ── 结构图标：直接用原版 16px 方块贴图（2D 平面） ────────────────────── */
 const texCache = new Map();     // 贴图路径 → Image
-const isoCache = new Map();     // 贴图路径 → canvas
 
 function texOf(icon) {
   const path = TEX_BASE + icon + ".png";
@@ -829,47 +828,14 @@ function texOf(icon) {
   if (img) return img;
   img = new Image();
   img.src = path;
-  img.onload = () => { isoCache.delete(path); draw(); };
+  img.onload = () => draw();
   texCache.set(path, img);
   return img;
 }
 
-function isoOf(icon) {
-  const path = TEX_BASE + icon + ".png";
-  const hit = isoCache.get(path);
-  if (hit) return hit;
-  const img = texCache.get(path) || texOf(icon);
-  if (!img.complete || !img.naturalWidth) return null;
-  const S = 64, hw = 32, th = 18, bh = 36;
-  const cv = document.createElement("canvas");
-  cv.width = S; cv.height = th + bh;
-  const c = cv.getContext("2d");
-  c.imageSmoothingEnabled = false;
-
-  const face = (ox, oy, ux, uy, vx, vy, shade) => {
-    c.save();
-    c.beginPath();
-    c.moveTo(ox, oy);
-    c.lineTo(ox + ux, oy + uy);
-    c.lineTo(ox + ux + vx, oy + uy + vy);
-    c.lineTo(ox + vx, oy + vy);
-    c.closePath();
-    c.clip();
-    c.setTransform(ux / 16, uy / 16, vx / 16, vy / 16, ox, oy);
-    c.drawImage(img, 0, 0, 16, 16, 0, 0, 16, 16);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    if (shade > 0) {
-      c.fillStyle = "rgba(0,0,0," + shade + ")";
-      c.fillRect(0, 0, cv.width, cv.height);
-    }
-    c.restore();
-  };
-  // 顶面（亮）、左面、右面（暗）
-  face(0, th, hw, -th, hw, th, 0);
-  face(0, th, 0, bh, hw, th, 0.28);
-  face(hw, th * 2, hw, -th, 0, bh, 0.46);
-  isoCache.set(path, cv);
-  return cv;
+function iconOf(icon) {
+  const img = texCache.get(TEX_BASE + (icon || "stone") + ".png") || texOf(icon || "stone");
+  return img.complete && img.naturalWidth ? img : null;
 }
 
 /* ── 绘制 ─────────────────────────────────────────────────────────────── */
@@ -889,13 +855,10 @@ function draw() {
     const t = state.terrain;
     const [sx, sy] = toScreen(t.x, t.z);
     const wpx = t.wBlocks * v.scale, hpx = t.hBlocks * v.scale;
-    const pxPerCell = (t.wBlocks / t.w) * v.scale;
-    const blur = Math.max(0.4, Math.min(3.2, pxPerCell * 0.3));
     ctx.save();
-    ctx.filter = "blur(" + blur.toFixed(1) + "px) saturate(.72) brightness(.72)";
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(t.canvas, sx - 1, sy - 1, wpx + 2, hpx + 2);
+    ctx.filter = "saturate(.78) brightness(.72)";
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(t.canvas, sx, sy, wpx, hpx);
     ctx.restore();
     ctx.fillStyle = "rgba(13,15,14,.22)";
     ctx.fillRect(0, 0, W, H);
@@ -959,26 +922,19 @@ function draw() {
     const meta = ALL_TYPES[it.type] || { color: "#9fd3b4" };
     const sel = state.selected === it;
     if (useIcon) {
-      const ic = isoOf(meta.icon || "stone");
-      const s = Math.max(16, Math.min(34, 11 + v.scale * 30));
+      const ic = iconOf(meta.icon);
+      const s = Math.max(16, Math.min(28, 12 + v.scale * 22));
       if (ic) {
-        ctx.globalAlpha = sel ? 1 : .95;
-        ctx.beginPath();
-        ctx.arc(sx, sy + s * 0.16, s * 0.46, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(9,11,10,.52)";
-        ctx.fill();
-        ctx.strokeStyle = "rgba(242,247,243,.26)";
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.drawImage(ic, sx - s / 2, sy - s * 0.62, s, s * 1.125);
-        ctx.globalAlpha = 1;
-        if (sel) {
-          ctx.beginPath();
-          ctx.strokeStyle = "#f2f7f3";
-          ctx.lineWidth = 1.5;
-          ctx.arc(sx, sy + s * 0.18, s * 0.5, 0, Math.PI * 2);
-          ctx.stroke();
-        }
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = sel ? 1 : .96;
+        ctx.fillStyle = "rgba(9,11,10,.55)";
+        ctx.fillRect(sx - s / 2 - 2, sy - s / 2 - 2, s + 4, s + 4);
+        ctx.drawImage(ic, sx - s / 2, sy - s / 2, s, s);
+        ctx.strokeStyle = sel ? "#f2f7f3" : "rgba(242,247,243,.22)";
+        ctx.lineWidth = sel ? 1.5 : 1;
+        ctx.strokeRect(sx - s / 2 - .5, sy - s / 2 - .5, s + 1, s + 1);
+        ctx.restore();
         continue;
       }
     }
