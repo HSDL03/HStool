@@ -60,6 +60,19 @@ body{background:var(--ui-bg)}
   font-size:11.5px;color:var(--ui-ink);background:var(--ui-bg);
   border:1px solid var(--ui-line-hi);box-shadow:0 4px 16px rgba(0,0,0,.28);
 }
+.ctxmenu{
+  position:absolute;z-index:6;display:none;min-width:172px;padding:7px;
+  border:1px solid var(--ui-line-hi);border-radius:var(--ui-r-sm);
+  background:var(--ui-bg);box-shadow:0 8px 26px rgba(0,0,0,.45);
+}
+.ctxmenu.on{display:block}
+.ctxmenu .hd{font-size:11.5px;color:var(--ui-ink);font-weight:600;padding:2px 4px 6px}
+.ctxmenu .co{font-size:11px;color:var(--ui-faint);font-family:var(--ui-mono);padding:0 4px 7px}
+.ctxmenu button{
+  display:block;width:100%;height:26px;text-align:left;padding:0 8px;
+  border:0;border-radius:2px;background:transparent;color:var(--ui-dim);font-size:11.5px;
+}
+.ctxmenu button:hover{background:var(--ui-sunk);color:var(--ui-ink)}
 .mapempty{
   position:absolute;inset:0;display:grid;place-items:center;padding:24px;
   font-size:12.5px;line-height:1.8;color:var(--ui-faint);text-align:center;
@@ -190,6 +203,7 @@ body{background:var(--ui-bg)}
       <div class="mapbox" id="mapbox">
         <canvas id="map"></canvas>
         <div id="tip"></div>
+        <div class="ctxmenu" id="ctxmenu"></div>
         <div class="mapempty" id="mapempty">输入种子后，结构会随视野自动出现<br>滚轮 / 双指缩放 · 拖动平移 · 点击图标查看坐标</div>
       </div>
       <div class="selbar" id="selbar">
@@ -200,7 +214,7 @@ body{background:var(--ui-bg)}
         <button class="bt sm ghost" id="clearSel">取消选择</button>
       </div>
       <div class="mapfoot">
-        <span id="footinfo">缩放 <b id="zoomlab">1.0×</b> · 已扫描 <b id="tilecnt">0</b> 格</span>
+        <span id="footinfo">缩放 <b id="zoomlab">1.0×</b> · 已扫描 <b id="tilecnt">0</b> 格 · 标记 <b id="markcnt">0</b></span>
         <span class="sp"></span>
         <span id="biomelab" class="hide-sm">地表—</span>
       </div>
@@ -335,6 +349,7 @@ const RGB = BSURF.map((h) => [
 ]);
 
 const $ = (id) => document.getElementById(id);
+const itemKey = (it) => it.type + ":" + it.x + ":" + it.z;
 
 const TILE_BLOCKS = 1024;                    // 一格扫描范围 = 1024×1024 方块
 const TILE_CHUNKS = TILE_BLOCKS / 16;
@@ -348,6 +363,7 @@ const state = {
   items: [],
   selected: null,
   filter: new Set(defaultOn("overworld")),
+  marks: new Set(),
   view: { cx: 0, cz: 0, scale: 0.42 },
   tiles: new Map(),        // "tx,tz" → 结构数组
   queue: [],               // 待扫描格子
@@ -799,6 +815,18 @@ function iconOf(icon) {
   return img.complete && img.naturalWidth ? img : null;
 }
 
+function drawMark(sx, sy, radius) {
+  ctx.beginPath();
+  ctx.strokeStyle = "#e8b45c";
+  ctx.lineWidth = 2;
+  ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(sx + radius - 1, sy - radius - 2);
+  ctx.lineTo(sx + radius - 1, sy + radius + 2);
+  ctx.stroke();
+}
+
 /* ── 绘制 ─────────────────────────────────────────────────────────────── */
 function visible() {
   return state.items.filter((it) => state.filter.has(it.type));
@@ -882,6 +910,7 @@ function draw() {
     if (sx < -20 || sy < -24 || sx > W + 20 || sy > H + 24) continue;
     const meta = ALL_TYPES[it.type] || { color: "#9fd3b4" };
     const sel = state.selected === it;
+    const marked = state.marks.has(itemKey(it));
     if (useIcon) {
       const ic = iconOf(meta.icon);
       const s = Math.max(16, Math.min(28, 12 + v.scale * 22));
@@ -896,6 +925,7 @@ function draw() {
         ctx.lineWidth = sel ? 1.5 : 1;
         ctx.strokeRect(sx - s / 2 - .5, sy - s / 2 - .5, s + 1, s + 1);
         ctx.restore();
+        if (marked) drawMark(sx, sy, s / 2 + 3);
         continue;
       }
     }
@@ -912,6 +942,7 @@ function draw() {
       ctx.arc(sx, sy, r + 4.5, 0, Math.PI * 2);
       ctx.stroke();
     }
+    if (marked) drawMark(sx, sy, r + 5);
   }
 
   // 比例
@@ -1013,6 +1044,73 @@ function nearest(sx, sy, max) {
   }
   return best;
 }
+
+/* ── 右键菜单：复制 / 标记 ─────────────────────────────────────────────── */
+const menu = $("ctxmenu");
+let menuItem = null;
+
+function closeMenu() {
+  menu.classList.remove("on");
+  menuItem = null;
+}
+
+function openMenu(e, it) {
+  menuItem = it;
+  tip.style.display = "none";
+  const meta = ALL_TYPES[it.type] || { name: it.type };
+  let bf = "";
+  const t = state.terrain;
+  if (t) {
+    const gx = Math.floor((it.x - t.x) / (t.wBlocks / t.w));
+    const gy = Math.floor((it.z - t.z) / (t.hBlocks / t.h));
+    if (gx >= 0 && gy >= 0 && gx < t.w && gy < t.h) {
+      bf = " · " + (BNAME[t.ids[gy * t.w + gx]] || "地表");
+    }
+  }
+  const marked = state.marks.has(itemKey(it));
+  menu.innerHTML =
+    '<div class="hd">' + meta.name + bf + '</div>' +
+    '<div class="co">' + it.x + ", " + it.z + ' · 区块 ' + (it.x >> 4) + ", " + (it.z >> 4) + '</div>' +
+    '<button data-act="copy">复制坐标 ' + it.x + " " + it.z + '</button>' +
+    '<button data-act="tp">复制 TP 指令</button>' +
+    '<button data-act="mark">' + (marked ? "取消标记" : "标记这个结构") + '</button>';
+  menu.classList.add("on");
+  const r = box.getBoundingClientRect();
+  const x = Math.min(r.width - menu.offsetWidth - 6, Math.max(6, e.clientX - r.left + 4));
+  const y = Math.min(r.height - menu.offsetHeight - 6, Math.max(6, e.clientY - r.top + 4));
+  menu.style.left = x + "px";
+  menu.style.top = y + "px";
+}
+
+box.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  const r = box.getBoundingClientRect();
+  const it = nearest(e.clientX - r.left, e.clientY - r.top, 18);
+  if (!it) { closeMenu(); return; }
+  openMenu(e, it);
+});
+
+menu.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-act]");
+  if (!b || !menuItem) return;
+  const it = menuItem;
+  if (b.dataset.act === "copy") copy(it.x + " " + it.z);
+  if (b.dataset.act === "tp") copy("/tp @s " + it.x + " ~ " + it.z);
+  if (b.dataset.act === "mark") {
+    const k = itemKey(it);
+    if (state.marks.has(k)) state.marks.delete(k);
+    else state.marks.add(k);
+    $("markcnt").textContent = state.marks.size;
+    draw();
+  }
+  closeMenu();
+});
+
+document.addEventListener("pointerdown", (e) => {
+  if (!menu.contains(e.target)) closeMenu();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+box.addEventListener("wheel", closeMenu, { passive: true });
 
 function hoverAt(e) {
   const r = box.getBoundingClientRect();
@@ -1132,6 +1230,7 @@ function start() {
   catch (e) { setStatus(e.message, true); $("seed").focus(); return; }
 
   if (seed !== state.seed) {
+    state.marks.clear();
     state.tiles.clear();
     state.items = [];
     state.terrain = null;
@@ -1169,6 +1268,7 @@ function renderAll() {
     ? near + " 个 / 共 " + n + " 个"
     : (state.seen ? "0 个" : "尚未查找");
   $("tilecnt").textContent = state.tiles.size;
+  $("markcnt").textContent = state.marks.size;
 }
 
 /* ── Toast ────────────────────────────────────────────────────────────── */
