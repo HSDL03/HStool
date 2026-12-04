@@ -52,7 +52,7 @@ function platformOf(edition) {
 
 async function doScan(msg) {
   const { getResults } = await boot();
-  const { seed, edition, dimension, pois, tiles } = msg;
+  const { seed, edition, dimension, pois, tiles, gen } = msg;
   const platform = platformOf(edition);
   let done = 0;
   for (const [tx, tz] of tiles) {
@@ -74,15 +74,15 @@ async function doScan(msg) {
       }
     }
     done++;
-    self.postMessage({ type: 'tile', tx, tz, items });
-    self.postMessage({ type: 'progress', done, total: tiles.length });
+    self.postMessage({ type: 'tile', tx, tz, items, gen });
+    self.postMessage({ type: 'progress', done, total: tiles.length, gen });
   }
-  self.postMessage({ type: 'batchdone' });
+  self.postMessage({ type: 'batchdone', gen });
 }
 
 async function doBiome(msg) {
   const { getResults } = await boot();
-  const { seed, edition, dimension, x, z, chunksX, chunksZ, tileScale } = msg;
+  const { seed, edition, dimension, x, z, chunksX, chunksZ, tileScale, gen } = msg;
   let res;
   try {
     res = await getResults({
@@ -94,18 +94,18 @@ async function doBiome(msg) {
       tile: { x: x / CHUNK, z: z / CHUNK, xL: chunksX, zL: chunksZ, scale: tileScale },
     });
   } catch (e) {
-    self.postMessage({ type: 'biomedone', empty: true, message: (e && e.message) || String(e) });
+    self.postMessage({ type: 'biomedone', empty: true, gen, message: (e && e.message) || String(e) });
     return;
   }
   if (!res.biomes) {
-    self.postMessage({ type: 'biomedone', empty: true });
+    self.postMessage({ type: 'biomedone', empty: true, gen });
     return;
   }
   const transfer = [res.biomes];
   if (res.heights) transfer.push(res.heights);
   self.postMessage(
     {
-      type: 'biomedone', empty: false,
+      type: 'biomedone', empty: false, gen,
       x, z, chunksX, chunksZ, tileScale,
       biome: res.biomes, heights: res.heights || null,
     },

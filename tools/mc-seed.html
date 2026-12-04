@@ -36,7 +36,6 @@ body{background:var(--ui-bg)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .grid2 button{grid-column:span 2}
 
-.go{width:100%;height:34px;margin-top:12px}
 
 .bar{
   height:3px;margin-top:10px;border-radius:2px;background:var(--ui-sunk);
@@ -94,44 +93,23 @@ body{background:var(--ui-bg)}
 .legendtools{display:flex;gap:6px;padding:0 16px 10px}
 
 /* ── 列表 ── */
-.listhead{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--ui-line)}
-.listhead h3{margin:0;font-size:13px;font-weight:600}
-.listhead .sp{flex:1}
-.twrap{max-height:390px;overflow:auto}
-table{width:100%;border-collapse:collapse;font-size:12.5px}
-thead th{
   position:sticky;top:0;z-index:2;text-align:left;font-weight:500;
   padding:8px 12px;background:var(--ui-panel-2);color:var(--ui-faint);
   border-bottom:1px solid var(--ui-line);white-space:nowrap;
 }
-tbody td{padding:7px 12px;border-bottom:1px solid var(--ui-line);vertical-align:middle}
-tbody tr{cursor:pointer}
-tbody tr:hover td{background:var(--ui-sunk)}
-tbody tr.on td{background:var(--ui-ac-s)}
-td.num{font-family:var(--ui-mono);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ui-dim)}
-td .nm{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
-td .nm img{width:18px;height:18px;flex:none;image-rendering:pixelated}
-td.act{text-align:right;width:1%}
-td.act button{white-space:nowrap}
 /* 数量极大的次要特征默认不勾选，避免地图被它们填满 */
-.legend button.dense::after{content:"多";font-size:9.5px;color:var(--ui-faint);margin-left:-2px}
-.empty{padding:34px 16px;text-align:center;font-size:12.5px;color:var(--ui-faint);line-height:1.8}
 
-.cap{font-size:11.5px;color:var(--ui-faint);padding:8px 12px;border-top:1px solid var(--ui-line)}
-.cap.hidden{display:none}
 
 @media (max-width:860px){
   .wrap{grid-template-columns:1fr;padding:14px 12px 36px;gap:12px}
   .mapbox{height:360px}
   .col.left{order:1}
   .col.right{order:2}
-  .maphead,.listhead{padding:10px 12px}
+  .maphead{padding:10px 12px}
   .card>header{padding:12px 12px 0}
   .card .body{padding:12px}
   .legend{padding:0 12px 12px}
   .legendtools{padding:0 12px 8px}
-  table{font-size:12px}
-  thead th,tbody td{padding:6px 8px}
   .hide-sm{display:none}
 }
 </style>
@@ -186,9 +164,8 @@ td.act button{white-space:nowrap}
           </div>
         </label>
 
-        <button class="bt pri go" id="go">查找结构</button>
         <div class="bar" id="bar"><i></i></div>
-        <div class="status" id="status">输入种子后点「查找结构」。范围不限，地图看到哪里就查到那里。</div>
+        <div class="status" id="status">输入种子后自动开始查找。范围不限，地图看到哪里就查到那里。</div>
       </div>
     </section>
 
@@ -229,35 +206,6 @@ td.act button{white-space:nowrap}
       </div>
     </section>
 
-    <section class="card">
-      <div class="listhead">
-        <h3>坐标列表</h3>
-        <span class="cnt" id="listcnt"></span>
-        <span class="sp"></span>
-        <select id="sort" style="width:auto;height:26px;font-size:11.5px;padding:0 26px 0 8px;border-radius:var(--ui-r-sm)">
-          <option value="dist">按距离</option>
-          <option value="type">按类型</option>
-        </select>
-      </div>
-      <div class="twrap">
-        <table>
-          <thead>
-            <tr>
-              <th>结构</th>
-              <th>X</th>
-              <th>Z</th>
-              <th class="hide-sm">区块</th>
-              <th class="hide-sm">距离</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody id="rows">
-            <tr><td colspan="6"><div class="empty">还没有结果</div></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="cap hidden" id="cap"></div>
-    </section>
   </div>
 </main>
 
@@ -410,7 +358,8 @@ const state = {
   worker: null,
   terrain: null,
   biomeBusy: false,
-  biomeWait: false
+  biomeWait: false,
+  gen: 0
 };
 
 /* ── 种子解析：数字保留 64 位，文字按 Java String.hashCode ───────────── */
@@ -445,7 +394,8 @@ function seg(el, onPick) {
 seg($("edition"), (v) => {
   state.edition = v;
   resetSearch();
-  setStatus("版本已切到" + (v === "Java" ? " Java 版" : " 基岩版") + "，重新查找即可。");
+  setStatus("版本已切到" + (v === "Java" ? " Java 版" : " 基岩版") + "。");
+  if ($("seed").value.trim()) start();
 });
 
 seg($("dimension"), (v) => {
@@ -453,8 +403,9 @@ seg($("dimension"), (v) => {
   state.filter = new Set(defaultOn(v));
   renderLegend();
   resetSearch();
-  setStatus("维度：" + DIM_LABEL[v] + "，点「查找结构」开始。");
+  setStatus("维度：" + DIM_LABEL[v] + "。");
   draw();
+  if ($("seed").value.trim()) start();
 });
 
 /* ── 图例 ─────────────────────────────────────────────────────────────── */
@@ -651,6 +602,7 @@ function pump() {
   setStatus("正在计算 " + batch.length + " 格区域…");
   ensureWorker().postMessage({
     cmd: "scan",
+    gen: state.gen,
     seed: state.seed,
     edition: state.edition,
     dimension: state.dimension,
@@ -661,6 +613,16 @@ function pump() {
 
 function onWorker(e) {
   const m = e.data || {};
+  if (m.gen !== undefined && m.gen !== state.gen) {
+    // 旧任务结束时释放锁，让新任务继续
+    if (m.type === "batchdone") { state.scanning = false; pump(); }
+    if (m.type === "biomedone") {
+      state.biomeBusy = false;
+      if (state.seen) updateTerrain();
+      pump();
+    }
+    return;
+  }
   if (m.type === "progress") {
     state.batchDone = m.done;
     setProgress(m.done, m.total);
@@ -681,8 +643,7 @@ function onWorker(e) {
     if (state.biomeWait) { state.biomeWait = false; updateTerrain(); }
     $("bar").classList.remove("on");
     state.busy = false;
-    $("go").disabled = false;
-    recompose();
+      recompose();
     updateStatus();
     return;
   }
@@ -703,7 +664,6 @@ function finishError(msg) {
   state.biomeBusy = false;
   state.biomeWait = false;
   state.busy = false;
-  $("go").disabled = false;
   $("bar").classList.remove("on");
   setStatus(msg || "查找失败", true);
   toast(msg || "查找失败");
@@ -774,6 +734,7 @@ function updateTerrain() {
   state.biomeBusy = true;
   ensureWorker().postMessage({
     cmd: "biome",
+    gen: state.gen,
     seed: state.seed,
     edition: state.edition,
     dimension: state.dimension,
@@ -1097,7 +1058,6 @@ function select(it) {
     bar.classList.add("on");
   }
   draw();
-  renderRows();
 }
 
 function copy(text) {
@@ -1112,6 +1072,7 @@ $("clearSel").onclick = () => select(null);
 
 /* ── 起点 / 跳转 / 复位 ───────────────────────────────────────────────── */
 function resetSearch() {
+  state.gen++;
   state.tiles.clear();
   state.queue.length = 0;
   state.items = [];
@@ -1122,7 +1083,6 @@ function resetSearch() {
   state.scanning = false;
   state.batchDone = 0;
   state.batchTotal = 0;
-  $("go").disabled = false;
   $("bar").classList.remove("on");
   $("selbar").classList.remove("on");
   $("biomelab").textContent = "地表—";
@@ -1151,8 +1111,14 @@ $("fit").onclick = () => {
   if (state.seen) schedule(true);
 };
 
-$("go").onclick = start;
-$("seed").addEventListener("keydown", (e) => { if (e.key === "Enter") start(); });
+let seedTimer = 0;
+$("seed").addEventListener("input", () => {
+  clearTimeout(seedTimer);
+  seedTimer = setTimeout(() => { if ($("seed").value.trim()) start(); }, 650);
+});
+$("seed").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { clearTimeout(seedTimer); start(); }
+});
 $("paste").onclick = async () => {
   try {
     const t = await navigator.clipboard.readText();
@@ -1172,13 +1138,13 @@ function start() {
     state.selected = null;
   }
   state.seed = seed;
+  state.gen++;
   state.queue.length = 0;
   state.scannedPois = new Set(state.filter);
   state.tiles.clear();
   state.items = [];
   state.seen = true;
   state.busy = true;
-  $("go").disabled = true;
   state.view.scale = clampScale(state.view.scale);
   $("mapempty").classList.add("hidden");
   setStatus("正在载入结构引擎…");
@@ -1187,20 +1153,7 @@ function start() {
   schedule(true);
 }
 
-/* ── 列表 ─────────────────────────────────────────────────────────────── */
-const ROW_CAP = 400;
-
-function renderAll() {
-  draw();
-  renderRows();
-  const n = state.items.length;
-  const near = n ? visible().filter((it) => inViewPad(it, 0.4)).length : 0;
-  $("mapcnt").textContent = n
-    ? near + " 个 / 共 " + n + " 个"
-    : (state.seen ? "0 个" : "尚未查找");
-  $("tilecnt").textContent = state.tiles.size;
-}
-
+/* ── 视图内计数 ───────────────────────────────────────────────────────── */
 function inViewPad(it, pad) {
   const [x0, z0] = toWorld(0, 0);
   const [x1, z1] = toWorld(W, H);
@@ -1208,58 +1161,15 @@ function inViewPad(it, pad) {
   return it.x >= x0 - px && it.x <= x1 + px && it.z >= z0 - pz && it.z <= z1 + pz;
 }
 
-function renderRows() {
-  const tb = $("rows");
-  let list = visible().filter((it) => inViewPad(it, 0.4));
-  const sort = $("sort").value;
-  const d2 = (it) => (it.x - state.view.cx) ** 2 + (it.z - state.view.cz) ** 2;
-  list.sort(sort === "type"
-    ? (a, b) => a.type.localeCompare(b.type) || d2(a) - d2(b)
-    : (a, b) => d2(a) - d2(b));
-
-  const total = list.length;
-  const shown = list.slice(0, ROW_CAP);
-  $("listcnt").textContent = total ? total + " 个" : "";
-
-  if (!shown.length) {
-    tb.innerHTML = '<tr><td colspan="6"><div class="empty">' +
-      (state.seen ? "当前筛选下没有结构" : "还没有结果") + "</div></td></tr>";
-    $("cap").classList.add("hidden");
-    return;
-  }
-
-  const frag = document.createDocumentFragment();
-  for (const it of shown) {
-    const meta = ALL_TYPES[it.type] || { name: it.type, color: "#9fd3b4", icon: "stone" };
-    const tr = document.createElement("tr");
-    if (state.selected === it) tr.className = "on";
-    const dist = Math.round(Math.hypot(it.x - state.view.cx, it.z - state.view.cz));
-    tr.innerHTML =
-      '<td><span class="nm"><img src="' + TEX_BASE + meta.icon + '.png" alt="">' + meta.name + "</span></td>" +
-      '<td class="num">' + it.x + "</td>" +
-      '<td class="num">' + it.z + "</td>" +
-      '<td class="num hide-sm">' + (it.x >> 4) + ", " + (it.z >> 4) + "</td>" +
-      '<td class="num hide-sm">' + dist + "</td>" +
-      '<td class="act"><button class="bt sm" data-copy="1">复制</button></td>';
-    tr.addEventListener("click", (e) => {
-      if (e.target.closest("[data-copy]")) { copy(it.x + " " + it.z); return; }
-      select(it);
-    });
-    frag.appendChild(tr);
-  }
-  tb.innerHTML = "";
-  tb.appendChild(frag);
-
-  const cap = $("cap");
-  if (total > ROW_CAP) {
-    cap.textContent = "共 " + total + " 个，列表只显示最近 " + ROW_CAP + " 个；地图上仍显示全部。";
-    cap.classList.remove("hidden");
-  } else {
-    cap.classList.add("hidden");
-  }
+function renderAll() {
+  draw();
+  const n = state.items.length;
+  const near = n ? visible().filter((it) => inViewPad(it, 0.4)).length : 0;
+  $("mapcnt").textContent = n
+    ? near + " 个 / 共 " + n + " 个"
+    : (state.seen ? "0 个" : "尚未查找");
+  $("tilecnt").textContent = state.tiles.size;
 }
-
-$("sort").addEventListener("change", renderRows);
 
 /* ── Toast ────────────────────────────────────────────────────────────── */
 let toastT = 0;
