@@ -74,21 +74,24 @@ export function candidatesIn(seed, cfg, chunkX0, chunkZ0, chunkX1, chunkZ1) {
 export const ABANDONED_CAMP = { spacing: 37, separation: 8, salt: 91231127, triangular: false };
 
 /* 废弃营地允许的群系（26.3 jar 的 18 个 has_structure 标签合并后的群系 id）。
-   1.21 引擎认识其中除 dappled_forest 之外的全部群系，dappled_forest 是 26.x 新群系，无法采样。 */
+   标签里每个只写一个群系名，所以主 id 必须齐全（对照 cubiomes biomes.h）：
+   birch_forest=27、cherry_grove=185、meadow=177、pale_garden=186；
+   28/156/19/31/133/134/151/166/169 都是同群系的旧版丘陵 id，留下无害。
+   1.21 引擎不认识 26.3 新群系 dappled_forest，那片区域引擎报成森林，仍在集合内。 */
 export const CAMP_BIOMES = new Set([
-  4,            // forest
-  28, 155, 156, // birch_forest / old_growth_birch_forest
-  178,          // cherry_grove
-  132,          // flower_forest
-  180,          // meadow
+  4,                // forest
+  27, 155,          // birch_forest / old_growth_birch_forest
+  185,              // cherry_grove
+  132,              // flower_forest
+  177,              // meadow
   32, 33, 160, 161, // old_growth_pine_taiga / old_growth_spruce_taiga
-  179,          // pale_garden
-  35, 163,      // savanna
-  30, 31,       // snowy_taiga
-  23, 151,      // sparse_jungle
-  6, 134,       // swamp
-  5, 19, 133,   // taiga
-  34,           // windswept_forest
-  38, 166,      // wooded_badlands
-  168, 169      // bamboo_jungle
+  186,              // pale_garden
+  35,               // savanna
+  30, 31,           // snowy_taiga
+  23, 151,          // sparse_jungle
+  6, 134,           // swamp
+  5, 19, 133,       // taiga
+  34,               // windswept_forest
+  38, 166,          // wooded_badlands
+  168, 169          // bamboo_jungle
 ]);

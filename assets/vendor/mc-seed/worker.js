@@ -52,7 +52,7 @@ function platformOf(edition, version = 10210) {
   };
 }
 
-/* 废弃营地：26.1 起新增，引擎不认识。
+/* 废弃营地：26.3 起新增，引擎不认识。
    放置按原版随机散布自行计算（place.js），群系按引擎的区块群系栅格过滤。 */
 async function campsInTile(getResults, seed, platform, dimension, tx, tz) {
   const cx = tx * TILE, cz = tz * TILE;

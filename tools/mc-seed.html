@@ -154,7 +154,7 @@ body{background:var(--ui-bg)}
         <label class="fld">
           <span>生成规则版本</span>
           <select id="ver" style="width:100%;height:30px;font-size:12px;padding:0 8px;border-radius:var(--ui-r-sm)"></select>
-          <span class="hint">引擎支持 Java 1.7~1.21；26.x 的结构放置参数与 1.21 一致（已核对 jar 内 structure_set），可查，26.1 起新增的「废弃营地」由本站按原版散布算法自行补算；Beta 与基岩版 26.x 暂无数据。</span>
+          <span class="hint">引擎支持 Java 1.7~1.21；26.x 的结构放置参数与 1.21 一致（已核对 jar 内 structure_set），可查，26.3 新增的「废弃营地」由本站按原版散布算法自行补算；Beta 与基岩版 26.x 暂无数据。</span>
         </label>
 
         <label class="fld">
@@ -285,8 +285,8 @@ function iconSrc(type) {
 }
 
 /* 版本 → 引擎版本码。26.x 沿用 1.21 的结构放置算法：
-   已核对 1.21.4 / 1.21.11 / 26.1 / 26.3 的 structure_set，spacing/separation/salt 全部一致，
-   26.1 起唯一新增的是「废弃营地」，由 place.js 自行按同一套随机散布算法补算。 */
+   已核对 1.21.4 / 1.21.11 / 26.1 / 26.2 / 26.3 的 structure_set，spacing/separation/salt 全部一致，
+   26.3 唯一新增的是「废弃营地」，由 place.js 自行按同一套随机散布算法补算。 */
 const VERSIONS = {
   Java: [["1.7",10070],["1.8",10080],["1.9",10090],["1.10",10100],["1.11",10110],["1.12",10120],["1.13",10130],
          ["1.14",10140],["1.15",10150],["1.16",10160],["1.17",10170],["1.18",10180],["1.19",10190],
@@ -294,8 +294,9 @@ const VERSIONS = {
          ["1.21.5 ~ 1.21.11",10210],["26.1",10210],["26.2",10210],["26.3",10210]],
   Bedrock: [["1.14",10140],["1.16",10160],["1.17",10170],["1.18",10180],["1.19",10190],["1.20",10200],["1.21",10210]]
 };
-/* 26.1 起才有的结构（jar 里 26.1.1-rc-1 与 26.3 均已存在） */
-const CAMP_FROM = new Set(["26.1", "26.2", "26.3"]);
+/* 废弃营地只有 26.3 才有：26.1.1-rc-1 与 26.2 的 jar 里没有任何 abandoned_camp 文件，
+   26.3 才出现 structure_set 与 106 个模板/标签文件 */
+const CAMP_FROM = new Set(["26.3"]);
 const DIM_LABEL = { overworld: "主世界", nether: "下界", end: "末地" };
 const ALL_TYPES = {};
 for (const dim in STRUCTS) {
@@ -335,11 +336,19 @@ biomes([5, 19, 133], "针叶林", "#4d6f4a");
 biomes([30, 31, 158], "积雪针叶林", "#5f7a68");
 biomes([32, 33, 160, 161], "原始云杉林", "#3f6640");
 biomes([6, 134], "沼泽", "#4a6440");
-biomes([177], "红树林沼泽", "#3d6349");
-biomes([178], "樱花树林", "#b98a9a");
-biomes([179], "苍白之园", "#8b988b");
-biomes([180], "草甸", "#7aa050");
-biomes([181], "雪林", "#6b8a6c");
+/* 177 起是 1.18+ 的 id，与 wiki 的名称顺序不同，逐项对照 cubiomes biomes.h：
+   meadow=177 grove=178 snowy_slopes=179 jagged_peaks=180 frozen_peaks=181
+   stony_peaks=182 deep_dark=183 mangrove_swamp=184 cherry_grove=185 pale_garden=186 */
+biomes([177], "草甸", "#7aa050");
+biomes([178], "雪林", "#6b8a6c");
+biomes([179], "积雪山坡", "#d5dfdc");
+biomes([180], "尖峭山峰", "#b3bdc0");
+biomes([181], "冰封山峰", "#cbd8dc");
+biomes([182], "裸岩山峰", "#9aa2a4");
+biomes([183], "深暗之域", "#263434");
+biomes([184], "红树林沼泽", "#3d6349");
+biomes([185], "樱花树林", "#b98a9a");
+biomes([186], "苍白之园", "#8b988b");
 biomes([21, 22, 23, 149, 151], "丛林", "#2e6b31");
 biomes([168, 169], "竹林", "#4f8134");
 biomes([35, 163], "热带草原", "#9d9a55");
@@ -358,13 +367,8 @@ biomes([26], "积雪沙滩", "#d9ded7");
 biomes([16], "沙滩", "#d6c99a");
 biomes([25], "石岸", "#8b9195");
 biomes([14, 15], "蘑菇岛", "#8d7263");
-biomes([182], "积雪山坡", "#d5dfdc");
-biomes([183], "尖峭山峰", "#b3bdc0");
-biomes([184], "冰封山峰", "#cbd8dc");
-biomes([185], "裸岩山峰", "#9aa2a4");
 biomes([174], "溶洞", "#94806f");
 biomes([175], "繁茂洞穴", "#4e7a44");
-biomes([176], "深暗之域", "#263434");
 biomes([127], "虚空", "#0c0c0c");
 biomes([8], "下界荒地", "#6d2f2c");
 biomes([170], "灵魂沙峡谷", "#5d4b3c");
@@ -676,7 +680,7 @@ function ensureCoverage() {
   pump();
 }
 
-/* 废弃营地只有 26.1 起的 Java 版才有（基岩版拿不到原版数据） */
+/* 废弃营地只有 26.3 的 Java 版才有（26.1/26.2 jar 里没有，基岩版也拿不到数据） */
 const campAvailable = () => state.edition === "Java" && CAMP_FROM.has(state.verLabel);
 
 function pump() {
