@@ -105,14 +105,6 @@ body{background:var(--ui-bg)}
 .legend .n{font-size:10.5px;color:var(--ui-faint);font-variant-numeric:tabular-nums}
 .legendtools{display:flex;gap:6px;padding:0 16px 10px}
 
-/* ── 列表 ── */
-  position:sticky;top:0;z-index:2;text-align:left;font-weight:500;
-  padding:8px 12px;background:var(--ui-panel-2);color:var(--ui-faint);
-  border-bottom:1px solid var(--ui-line);white-space:nowrap;
-}
-/* 数量极大的次要特征默认不勾选，避免地图被它们填满 */
-
-
 @media (max-width:860px){
   .wrap{grid-template-columns:1fr;padding:14px 12px 36px;gap:12px}
   .mapbox{height:360px}
@@ -314,8 +306,8 @@ function biomes(ids, name, color) {
 }
 biomes([0], "海洋", "#23405d");
 biomes([24], "深海", "#1b3249");
-biomes([10], "冻洋", "#6d97a8");
-biomes([50], "冻洋深处", "#5b8496");
+biomes([10], "冻洋", "#5d8798");
+biomes([50], "冻洋深处", "#4d7383");
 biomes([46], "冷水海洋", "#24475c");
 biomes([49], "冷水深海", "#1c3a4b");
 biomes([45], "温水海洋", "#235a6d");
@@ -911,18 +903,23 @@ function draw() {
     ctx.fillRect(0, 0, W, H);
   }
 
-  // 地表：群系色叠在原版地图纸面上
+  // 地表：群系实色铺面（半透明叠在棕黄纸纹上会把海和雪混成一团灰）
   if (state.terrain) {
     const t = state.terrain;
     const [sx, sy] = toScreen(t.x, t.z);
     const wpx = t.wBlocks * v.scale, hpx = t.hBlocks * v.scale;
     ctx.save();
-    ctx.globalAlpha = .58;
-    ctx.filter = "saturate(.82) brightness(.95)";
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(t.canvas, sx, sy, wpx, hpx);
+    // 纸纹只做很轻的压花，保留一点原版地图的质感
+    if (paperPattern) {
+      ctx.globalAlpha = .14;
+      ctx.fillStyle = paperPattern;
+      ctx.fillRect(Math.max(0, sx), Math.max(0, sy),
+        Math.min(W - Math.max(0, sx), wpx), Math.min(H - Math.max(0, sy), hpx));
+    }
     ctx.restore();
-    ctx.fillStyle = "rgba(18,20,18,.24)";
+    ctx.fillStyle = "rgba(18,20,18,.10)";
     ctx.fillRect(0, 0, W, H);
   }
 
@@ -975,12 +972,18 @@ function draw() {
   }
 
   // 结构
+  // 图标只按「当前视野内」的数量决定：缩小过之后缓存里堆了远处结构，
+  // 若按总数判断就会一直退化成圆点，再放大也不回来。
   const items = visible();
-  const useIcon = v.scale >= 0.16 && items.length <= 900;
-  const r = Math.max(3, Math.min(5.5, 2.6 + v.scale * 4));
+  const hit = [];
   for (const it of items) {
     const [sx, sy] = toScreen(it.x, it.z);
     if (sx < -20 || sy < -24 || sx > W + 20 || sy > H + 24) continue;
+    hit.push([it, sx, sy]);
+  }
+  const useIcon = v.scale >= 0.16 && hit.length <= 900;
+  const r = Math.max(3, Math.min(5.5, 2.6 + v.scale * 4));
+  for (const [it, sx, sy] of hit) {
     const meta = ALL_TYPES[it.type] || { color: "#9fd3b4" };
     const sel = state.selected === it;
     const marked = state.marks.has(itemKey(it));

@@ -53,6 +53,8 @@ function platformOf(edition, version = 10210) {
 async function doScan(msg) {
   const { getResults, getSupportedPPois } = await boot();
   const { seed, edition, dimension, pois, tiles, gen, version } = msg;
+  // platform 必须先建好：下面过滤结构类型要用到它
+  const platform = platformOf(edition, version);
   let usePois = pois;
   try {
     const supported = new Set(getSupportedPPois(platform).supportedPois);
@@ -63,7 +65,6 @@ async function doScan(msg) {
     self.postMessage({ type: 'batchdone', gen });
     return;
   }
-  const platform = platformOf(edition, version);
   let done = 0;
   for (const [tx, tz] of tiles) {
     const cx = tx * TILE, cz = tz * TILE;   // 格子索引 → 起始区块
