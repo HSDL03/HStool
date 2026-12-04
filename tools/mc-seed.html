@@ -266,6 +266,24 @@ const STRUCTS = {
 };
 
 const TEX_BASE = "../assets/mc-textures/";
+
+const MAP_BASE = "../assets/mc-map/";
+/* 结构 → 原版地图标记图标（wiki「地图」页与原版 jar 的 map/decorations） */
+const MAPICON = {
+  village: "plains_village", stronghold: "stronghold", mineshaft: "mineshaft",
+  woodlandMansion: "woodland_mansion", pillagerOutpost: "abandoned_camp",
+  oceanMonument: "ocean_monument", oceanRuin: "warm_ocean_ruins", shipwreck: "shipwreck",
+  desertTemple: "desert_pyramid", jungleTemple: "jungle_temple", witchHut: "swamp_hut",
+  igloo: "snowy_village", ruinedPortalOverworld: "blue_marker", ancientCity: "ancient_city",
+  trialChamber: "trial_chambers", trailRuin: "abandoned_camp", desertWell: "desert_pyramid",
+  amethystGeode: "cyan_marker", buriedTreasure: "chest", fossil: "target_point",
+  netherFortress: "stronghold", bastionRemnant: "ancient_city", ruinedPortalNether: "blue_marker",
+  endCity: "ancient_city", endGateway: "green_marker"
+};
+function iconSrc(type) {
+  return MAP_BASE + (MAPICON[type] || (ALL_TYPES[type] && ALL_TYPES[type].icon) || "stone") + ".png";
+}
+
 const DIM_LABEL = { overworld: "主世界", nether: "下界", end: "末地" };
 const ALL_TYPES = {};
 for (const dim in STRUCTS) {
@@ -437,7 +455,7 @@ function renderLegend() {
     const on = state.filter.has(type);
     b.className = (on ? "on" : "off") + (DENSE.has(type) ? " dense" : "");
     b.title = DENSE.has(type) ? name + "（数量很多，默认不显示）" : name;
-    b.innerHTML = '<img src="' + TEX_BASE + icon + '.png" alt="">' + name +
+    b.innerHTML = '<img src="' + iconSrc(type) + '" alt="">' + name +
       (c[type] ? '<span class="n">' + c[type] + "</span>" : "");
     b.addEventListener("click", () => {
       const wasOn = state.filter.has(type);
@@ -796,11 +814,10 @@ function buildTerrain(m) {
   return { x: m.x, z: m.z, wBlocks: m.chunksX * 16, hBlocks: m.chunksZ * 16, canvas: cv, ids, w, h };
 }
 
-/* ── 结构图标：直接用原版 16px 方块贴图（2D 平面） ────────────────────── */
-const texCache = new Map();     // 贴图路径 → Image
+/* ── 结构图标：原版地图标记（无对应标记时回落到方块贴图） ─────────────── */
+const texCache = new Map();     // 路径 → Image
 
-function texOf(icon) {
-  const path = TEX_BASE + icon + ".png";
+function texOf(path) {
   let img = texCache.get(path);
   if (img) return img;
   img = new Image();
@@ -810,10 +827,17 @@ function texOf(icon) {
   return img;
 }
 
-function iconOf(icon) {
-  const img = texCache.get(TEX_BASE + (icon || "stone") + ".png") || texOf(icon || "stone");
+function iconOf(type) {
+  const path = iconSrc(type);
+  const img = texCache.get(path) || texOf(path);
   return img.complete && img.naturalWidth ? img : null;
 }
+
+// 原版地图纸张底图，平铺后叠群系色
+let paperPattern = null;
+const paperImg = new Image();
+paperImg.src = MAP_BASE + "map_background.png";
+paperImg.onload = () => { paperPattern = ctx.createPattern(paperImg, "repeat"); draw(); };
 
 function drawMark(sx, sy, radius) {
   ctx.beginPath();
@@ -838,18 +862,23 @@ function draw() {
   const base = state.dimension === "nether" ? "#1a1010" : state.dimension === "end" ? "#151510" : "#0d0f0e";
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, W, H);
+  if (paperPattern) {
+    ctx.fillStyle = paperPattern;
+    ctx.fillRect(0, 0, W, H);
+  }
 
-  // 地表
+  // 地表：群系色叠在原版地图纸面上
   if (state.terrain) {
     const t = state.terrain;
     const [sx, sy] = toScreen(t.x, t.z);
     const wpx = t.wBlocks * v.scale, hpx = t.hBlocks * v.scale;
     ctx.save();
-    ctx.filter = "saturate(.78) brightness(.72)";
+    ctx.globalAlpha = .58;
+    ctx.filter = "saturate(.82) brightness(.95)";
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(t.canvas, sx, sy, wpx, hpx);
     ctx.restore();
-    ctx.fillStyle = "rgba(13,15,14,.22)";
+    ctx.fillStyle = "rgba(18,20,18,.24)";
     ctx.fillRect(0, 0, W, H);
   }
 
@@ -912,7 +941,7 @@ function draw() {
     const sel = state.selected === it;
     const marked = state.marks.has(itemKey(it));
     if (useIcon) {
-      const ic = iconOf(meta.icon);
+      const ic = iconOf(it.type);
       const s = Math.max(16, Math.min(28, 12 + v.scale * 22));
       if (ic) {
         ctx.save();
@@ -1282,7 +1311,7 @@ function toast(msg) {
 }
 
 /* ── 初始化 ───────────────────────────────────────────────────────────── */
-for (const dim in STRUCTS) for (const s of STRUCTS[dim]) texOf(s[3]);
+for (const dim in STRUCTS) for (const s of STRUCTS[dim]) texOf(iconSrc(s[0]));
 renderLegend();
 resize();
 </script>
