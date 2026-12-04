@@ -135,7 +135,7 @@ body{background:var(--ui-bg)}
     种子结构查找<span>SEED</span>
   </a>
   <span class="sp"></span>
-  <span class="ver">按原版 1.21 结构参数计算</span>
+  <span class="ver">按所选版本原版规则计算</span>
 </header>
 
 <main class="wrap">
@@ -157,6 +157,12 @@ body{background:var(--ui-bg)}
             <button data-v="Java" class="on" aria-pressed="true">Java 版</button>
             <button data-v="Bedrock" aria-pressed="false">基岩版</button>
           </div>
+        </label>
+
+        <label class="fld">
+          <span>生成规则版本</span>
+          <select id="ver" style="width:100%;height:30px;font-size:12px;padding:0 8px;border-radius:var(--ui-r-sm)"></select>
+          <span class="hint">引擎支持 Java 1.7~1.21 / 基岩 1.14~1.21；Beta 与 26.x 暂无公开算法。</span>
         </label>
 
         <label class="fld">
@@ -284,6 +290,12 @@ function iconSrc(type) {
   return MAP_BASE + (MAPICON[type] || (ALL_TYPES[type] && ALL_TYPES[type].icon) || "stone") + ".png";
 }
 
+const VERSIONS = {
+  Java: [["1.7",10070],["1.8",10080],["1.9",10090],["1.10",10100],["1.11",10110],["1.12",10120],["1.13",10130],
+         ["1.14",10140],["1.15",10150],["1.16",10160],["1.17",10170],["1.18",10180],["1.19",10190],
+         ["1.19.3",10193],["1.20",10200],["1.21",10210]],
+  Bedrock: [["1.14",10140],["1.16",10160],["1.17",10170],["1.18",10180],["1.19",10190],["1.20",10200],["1.21",10210]]
+};
 const DIM_LABEL = { overworld: "主世界", nether: "下界", end: "末地" };
 const ALL_TYPES = {};
 for (const dim in STRUCTS) {
@@ -376,6 +388,7 @@ const MAX_SPAN = 8192;                       // 视野最大跨度，超过就�
 
 const state = {
   edition: "Java",
+  version: 10210,
   dimension: "overworld",
   seed: null,
   items: [],
@@ -425,8 +438,37 @@ function seg(el, onPick) {
   });
 }
 
+function renderVersionOptions() {
+  const el = $("ver");
+  el.innerHTML = "";
+  for (const [label, val] of VERSIONS[state.edition]) {
+    const o = document.createElement("option");
+    o.value = String(val);
+    o.textContent = state.edition + " " + label;
+    o.selected = val === state.version;
+    el.appendChild(o);
+  }
+  const g = document.createElement("optgroup");
+  g.label = "暂无算法";
+  for (const label of ["Beta 1.7 ~ 1.6", "26.1 ~ 26.4-pre3"]) {
+    const o = document.createElement("option");
+    o.disabled = true;
+    o.textContent = label;
+    g.appendChild(o);
+  }
+  el.appendChild(g);
+}
+$("ver").addEventListener("change", (e) => {
+  state.version = Number(e.target.value);
+  resetSearch();
+  setStatus("生成规则已切换。");
+  if ($("seed").value.trim()) start();
+});
+
 seg($("edition"), (v) => {
   state.edition = v;
+  state.version = VERSIONS[v][VERSIONS[v].length - 1][1];
+  renderVersionOptions();
   resetSearch();
   setStatus("版本已切到" + (v === "Java" ? " Java 版" : " 基岩版") + "。");
   if ($("seed").value.trim()) start();
@@ -636,6 +678,7 @@ function pump() {
   setStatus("正在计算 " + batch.length + " 格区域…");
   ensureWorker().postMessage({
     cmd: "scan",
+    version: state.version,
     gen: state.gen,
     seed: state.seed,
     edition: state.edition,
@@ -768,6 +811,7 @@ function updateTerrain() {
   state.biomeBusy = true;
   ensureWorker().postMessage({
     cmd: "biome",
+    version: state.version,
     gen: state.gen,
     seed: state.seed,
     edition: state.edition,
@@ -1200,6 +1244,8 @@ $("clearSel").onclick = () => select(null);
 /* ── 起点 / 跳转 / 复位 ───────────────────────────────────────────────── */
 function resetSearch() {
   state.gen++;
+  // 换版本/维度时重建工作线程，避免旧版本的引擎状态残留
+  if (state.worker) { state.worker.terminate(); state.worker = null; }
   state.tiles.clear();
   state.queue.length = 0;
   state.items = [];
@@ -1312,6 +1358,7 @@ function toast(msg) {
 
 /* ── 初始化 ───────────────────────────────────────────────────────────── */
 for (const dim in STRUCTS) for (const s of STRUCTS[dim]) texOf(iconSrc(s[0]));
+renderVersionOptions();
 renderLegend();
 resize();
 </script>

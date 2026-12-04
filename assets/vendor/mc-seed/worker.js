@@ -34,33 +34,43 @@ function boot() {
     };
     const { superComplexWasm } = await import('./engine.js');
     globalThis.__CHUNKY_ENGINE__ = superComplexWasm;
-    const { getResults } = await import('./locator.js');
-    return { getResults };
+    const { getResults, getSupportedPPois } = await import('./locator.js');
+    return { getResults, getSupportedPPois };
   })();
   return enginePromise;
 }
 
-function platformOf(edition) {
+function platformOf(edition, version = 10210) {
   return {
     cb3World: {
       edition,
-      ...(edition === 'Java' ? { javaVersion: 10210 } : { bedrockVersion: 10210 }),
+      ...(edition === 'Java' ? { javaVersion: version } : { bedrockVersion: version }),
       config: {},
     },
   };
 }
 
 async function doScan(msg) {
-  const { getResults } = await boot();
-  const { seed, edition, dimension, pois, tiles, gen } = msg;
-  const platform = platformOf(edition);
+  const { getResults, getSupportedPPois } = await boot();
+  const { seed, edition, dimension, pois, tiles, gen, version } = msg;
+  let usePois = pois;
+  try {
+    const supported = new Set(getSupportedPPois(platform).supportedPois);
+    usePois = pois.filter((p) => supported.has(p));
+  } catch (_) { /* 老版本引擎没有列表时按原样请求 */ }
+  if (!usePois.length) {
+    for (const [tx, tz] of tiles) self.postMessage({ type: 'tile', tx, tz, items: [], gen });
+    self.postMessage({ type: 'batchdone', gen });
+    return;
+  }
+  const platform = platformOf(edition, version);
   let done = 0;
   for (const [tx, tz] of tiles) {
     const cx = tx * TILE, cz = tz * TILE;   // 格子索引 → 起始区块
     const res = await getResults({
       params: {
         seed, platform, tileSize: 16, tileScale: 4, biomeFilter: false,
-        dimension, pois, showBiomes: false, biomeHeight: 'worldSurface', showHeights: false,
+        dimension, pois: usePois, showBiomes: false, biomeHeight: 'worldSurface', showHeights: false,
       },
       tile: { x: cx, z: cz, xL: TILE, zL: TILE, scale: 4 },
     });
@@ -82,12 +92,12 @@ async function doScan(msg) {
 
 async function doBiome(msg) {
   const { getResults } = await boot();
-  const { seed, edition, dimension, x, z, chunksX, chunksZ, tileScale, gen } = msg;
+  const { seed, edition, dimension, x, z, chunksX, chunksZ, tileScale, gen, version } = msg;
   let res;
   try {
     res = await getResults({
     params: {
-      seed, platform: platformOf(edition), tileSize: 16, tileScale, biomeFilter: false,
+      seed, platform: platformOf(edition, version), tileSize: 16, tileScale, biomeFilter: false,
       dimension, pois: [], showBiomes: true, biomeHeight: 'worldSurface', showHeights: true,
     },
       // 群系接口的起点是方块坐标，范围按 4 倍区块数（每个采样点宽 4*tileScale 方块）
@@ -119,6 +129,6 @@ self.onmessage = async (ev) => {
     if (msg.cmd === 'scan') return await doScan(msg);
     if (msg.cmd === 'biome') return await doBiome(msg);
   } catch (e) {
-    self.postMessage({ type: 'error', message: (e && e.message) || String(e) });
+    self.postMessage({ type: 'error', message: '工作线程(' + msg.cmd + ')：' + ((e && e.message) || e) });
   }
 };
