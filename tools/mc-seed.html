@@ -869,12 +869,6 @@ function iconOf(type) {
   return img.complete && img.naturalWidth ? img : null;
 }
 
-// 原版地图纸张底图，平铺后叠群系色
-let paperPattern = null;
-const paperImg = new Image();
-paperImg.src = MAP_BASE + "map_background.png";
-paperImg.onload = () => { paperPattern = ctx.createPattern(paperImg, "repeat"); draw(); };
-
 function drawMark(sx, sy, radius) {
   ctx.beginPath();
   ctx.strokeStyle = "#e8b45c";
@@ -898,12 +892,8 @@ function draw() {
   const base = state.dimension === "nether" ? "#1a1010" : state.dimension === "end" ? "#151510" : "#0d0f0e";
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, W, H);
-  if (paperPattern) {
-    ctx.fillStyle = paperPattern;
-    ctx.fillRect(0, 0, W, H);
-  }
 
-  // 地表：群系实色铺面（半透明叠在棕黄纸纹上会把海和雪混成一团灰）
+  // 地表：群系实色铺面，不再叠纸纹
   if (state.terrain) {
     const t = state.terrain;
     const [sx, sy] = toScreen(t.x, t.z);
@@ -911,16 +901,7 @@ function draw() {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(t.canvas, sx, sy, wpx, hpx);
-    // 纸纹只做很轻的压花，保留一点原版地图的质感
-    if (paperPattern) {
-      ctx.globalAlpha = .14;
-      ctx.fillStyle = paperPattern;
-      ctx.fillRect(Math.max(0, sx), Math.max(0, sy),
-        Math.min(W - Math.max(0, sx), wpx), Math.min(H - Math.max(0, sy), hpx));
-    }
     ctx.restore();
-    ctx.fillStyle = "rgba(18,20,18,.10)";
-    ctx.fillRect(0, 0, W, H);
   }
 
   // 网格：自动选屏幕上 48~140px 的步长
