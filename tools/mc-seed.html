@@ -154,7 +154,7 @@ body{background:var(--ui-bg)}
         <label class="fld">
           <span>生成规则版本</span>
           <select id="ver" style="width:100%;height:30px;font-size:12px;padding:0 8px;border-radius:var(--ui-r-sm)"></select>
-          <span class="hint">引擎支持 Java 1.7~1.21 / 基岩 1.14~1.21；Beta 与 26.x 暂无公开算法。</span>
+          <span class="hint">引擎支持 Java 1.7~1.21；26.x 的结构放置参数与 1.21 一致（已核对 jar 内 structure_set），可查，26.1 起新增的「废弃营地」由本站按原版散布算法自行补算；Beta 与基岩版 26.x 暂无数据。</span>
         </label>
 
         <label class="fld">
@@ -247,6 +247,7 @@ const STRUCTS = {
     ["ancientCity", "远古城市", "#8a8fd6", "sculk"],
     ["trialChamber", "试炼密室", "#a0b8a8", "copper_block"],
     ["trailRuin", "古迹废墟", "#c9a07f", "mud_bricks"],
+    ["abandonedCamp", "废弃营地", "#c98f6b", "campfire_log"],
     ["desertWell", "沙漠水井", "#d9c58a", "sand"],
     ["amethystGeode", "紫晶洞", "#b78fd9", "amethyst_block"],
     ["buriedTreasure", "埋藏的宝藏", "#e0b060", "sand"],
@@ -274,6 +275,7 @@ const MAPICON = {
   desertTemple: "desert_pyramid", jungleTemple: "jungle_temple", witchHut: "swamp_hut",
   igloo: "snowy_village", ruinedPortalOverworld: "blue_marker", ancientCity: "ancient_city",
   trialChamber: "trial_chambers", trailRuin: "abandoned_camp", desertWell: "desert_pyramid",
+  abandonedCamp: "abandoned_camp",
   amethystGeode: "cyan_marker", buriedTreasure: "chest", fossil: "target_point",
   netherFortress: "stronghold", bastionRemnant: "ancient_city", ruinedPortalNether: "blue_marker",
   endCity: "ancient_city", endGateway: "green_marker"
@@ -282,12 +284,18 @@ function iconSrc(type) {
   return MAP_BASE + (MAPICON[type] || (ALL_TYPES[type] && ALL_TYPES[type].icon) || "stone") + ".png";
 }
 
+/* 版本 → 引擎版本码。26.x 沿用 1.21 的结构放置算法：
+   已核对 1.21.4 / 1.21.11 / 26.1 / 26.3 的 structure_set，spacing/separation/salt 全部一致，
+   26.1 起唯一新增的是「废弃营地」，由 place.js 自行按同一套随机散布算法补算。 */
 const VERSIONS = {
   Java: [["1.7",10070],["1.8",10080],["1.9",10090],["1.10",10100],["1.11",10110],["1.12",10120],["1.13",10130],
          ["1.14",10140],["1.15",10150],["1.16",10160],["1.17",10170],["1.18",10180],["1.19",10190],
-         ["1.19.3",10193],["1.20",10200],["1.21",10210]],
+         ["1.19.3",10193],["1.20",10200],["1.21",10210],
+         ["1.21.5 ~ 1.21.11",10210],["26.1",10210],["26.2",10210],["26.3",10210]],
   Bedrock: [["1.14",10140],["1.16",10160],["1.17",10170],["1.18",10180],["1.19",10190],["1.20",10200],["1.21",10210]]
 };
+/* 26.1 起才有的结构（jar 里 26.1.1-rc-1 与 26.3 均已存在） */
+const CAMP_FROM = new Set(["26.1", "26.2", "26.3"]);
 const DIM_LABEL = { overworld: "主世界", nether: "下界", end: "末地" };
 const ALL_TYPES = {};
 for (const dim in STRUCTS) {
@@ -381,6 +389,7 @@ const MAX_SPAN = 8192;                       // 视野最大跨度，超过就�
 const state = {
   edition: "Java",
   version: 10210,
+  verLabel: "26.3",
   dimension: "overworld",
   seed: null,
   items: [],
@@ -435,14 +444,15 @@ function renderVersionOptions() {
   el.innerHTML = "";
   for (const [label, val] of VERSIONS[state.edition]) {
     const o = document.createElement("option");
-    o.value = String(val);
+    // 同一个引擎版本码可能对应多个游戏版本，值里带上标签区分
+    o.value = label + "|" + val;
     o.textContent = state.edition + " " + label;
-    o.selected = val === state.version;
+    o.selected = label === state.verLabel;
     el.appendChild(o);
   }
   const g = document.createElement("optgroup");
   g.label = "暂无算法";
-  for (const label of ["Beta 1.7 ~ 1.6", "26.1 ~ 26.4-pre3"]) {
+  for (const label of ["Beta 1.7 ~ 1.6", "基岩版 26.x"]) {
     const o = document.createElement("option");
     o.disabled = true;
     o.textContent = label;
@@ -451,15 +461,20 @@ function renderVersionOptions() {
   el.appendChild(g);
 }
 $("ver").addEventListener("change", (e) => {
-  state.version = Number(e.target.value);
+  const v = String(e.target.value).split("|");
+  state.verLabel = v[0];
+  state.version = Number(v[1]);
   resetSearch();
+  renderLegend();          // 废弃营地是否可选取决于版本，图例要跟着变
   setStatus("生成规则已切换。");
   if ($("seed").value.trim()) start();
 });
 
 seg($("edition"), (v) => {
   state.edition = v;
-  state.version = VERSIONS[v][VERSIONS[v].length - 1][1];
+  const last = VERSIONS[v][VERSIONS[v].length - 1];
+  state.verLabel = last[0];
+  state.version = last[1];
   renderVersionOptions();
   resetSearch();
   setStatus("版本已切到" + (v === "Java" ? " Java 版" : " 基岩版") + "。");
@@ -483,6 +498,7 @@ function renderLegend() {
   const c = counts();
   box.innerHTML = "";
   for (const [type, name, , icon] of list) {
+    if (type === "abandonedCamp" && !campAvailable()) continue;
     const b = document.createElement("button");
     b.type = "button";
     b.dataset.type = type;
@@ -660,6 +676,9 @@ function ensureCoverage() {
   pump();
 }
 
+/* 废弃营地只有 26.1 起的 Java 版才有（基岩版拿不到原版数据） */
+const campAvailable = () => state.edition === "Java" && CAMP_FROM.has(state.verLabel);
+
 function pump() {
   if (state.scanning || state.biomeBusy || !state.queue.length) return;
   const batch = state.queue.splice(0, 8);
@@ -675,7 +694,8 @@ function pump() {
     seed: state.seed,
     edition: state.edition,
     dimension: state.dimension,
-    pois: [...state.filter],
+    pois: [...state.filter].filter((t) => t !== "abandonedCamp" || campAvailable()),
+    camp: campAvailable() && state.filter.has("abandonedCamp"),
     tiles: batch
   });
 }

@@ -4,6 +4,8 @@
      scan  —— 给定若干 64×64 区块的格子，返回格子内的结构
      biome —— 给定区块矩形，返回地表群系（含地表高度）栅格，给地图上色用 */
 
+import { candidatesIn, ABANDONED_CAMP, CAMP_BIOMES } from './place.js';
+
 const WASM_URL = new URL('./chunky.wasm', import.meta.url).href;
 
 const CHUNK = 16;        // 一个区块的边长（方块）
@@ -50,17 +52,41 @@ function platformOf(edition, version = 10210) {
   };
 }
 
+/* 废弃营地：26.1 起新增，引擎不认识。
+   放置按原版随机散布自行计算（place.js），群系按引擎的区块群系栅格过滤。 */
+async function campsInTile(getResults, seed, platform, dimension, tx, tz) {
+  const cx = tx * TILE, cz = tz * TILE;
+  const cands = candidatesIn(seed, ABANDONED_CAMP, cx, cz, cx + TILE - 1, cz + TILE - 1);
+  if (!cands.length) return [];
+  const bio = await getResults({
+    params: {
+      seed, platform, tileSize: 16, tileScale: 1, biomeFilter: false,
+      dimension, pois: [], showBiomes: true, biomeHeight: 'worldSurface', showHeights: false,
+    },
+    tile: { x: cx, z: cz, xL: TILE, zL: TILE, scale: 1 },
+  });
+  if (!bio.biomes) return [];
+  const ids = new Uint8Array(bio.biomes, 0, TILE * TILE);
+  const out = [];
+  for (const [x, z] of cands) {
+    if (!CAMP_BIOMES.has(ids[(z - cz) * TILE + (x - cx)])) continue;
+    out.push({ t: 'abandonedCamp', x: x * CHUNK + 8, z: z * CHUNK + 8 });
+  }
+  return out;
+}
+
 async function doScan(msg) {
   const { getResults, getSupportedPPois } = await boot();
-  const { seed, edition, dimension, pois, tiles, gen, version } = msg;
+  const { seed, edition, dimension, pois, tiles, gen, version, camp } = msg;
   // platform 必须先建好：下面过滤结构类型要用到它
   const platform = platformOf(edition, version);
+  const wantCamp = !!camp && dimension === 'overworld';
   let usePois = pois;
   try {
     const supported = new Set(getSupportedPPois(platform).supportedPois);
     usePois = pois.filter((p) => supported.has(p));
   } catch (_) { /* 老版本引擎没有列表时按原样请求 */ }
-  if (!usePois.length) {
+  if (!usePois.length && !wantCamp) {
     for (const [tx, tz] of tiles) self.postMessage({ type: 'tile', tx, tz, items: [], gen });
     self.postMessage({ type: 'batchdone', gen });
     return;
@@ -68,21 +94,29 @@ async function doScan(msg) {
   let done = 0;
   for (const [tx, tz] of tiles) {
     const cx = tx * TILE, cz = tz * TILE;   // 格子索引 → 起始区块
-    const res = await getResults({
-      params: {
-        seed, platform, tileSize: 16, tileScale: 4, biomeFilter: false,
-        dimension, pois: usePois, showBiomes: false, biomeHeight: 'worldSurface', showHeights: false,
-      },
-      tile: { x: cx, z: cz, xL: TILE, zL: TILE, scale: 4 },
-    });
     const items = [];
-    for (const k in res.poiResults) {
-      const arr = res.poiResults[k];
-      if (!arr) continue;
-      for (const e of arr) {
-        // 结果是区块坐标，取区块中心
-        items.push({ t: k, x: e[0] * CHUNK + 8, z: e[1] * CHUNK + 8 });
+    if (usePois.length) {
+      const res = await getResults({
+        params: {
+          seed, platform, tileSize: 16, tileScale: 4, biomeFilter: false,
+          dimension, pois: usePois, showBiomes: false, biomeHeight: 'worldSurface', showHeights: false,
+        },
+        tile: { x: cx, z: cz, xL: TILE, zL: TILE, scale: 4 },
+      });
+      for (const k in res.poiResults) {
+        const arr = res.poiResults[k];
+        if (!arr) continue;
+        for (const e of arr) {
+          // 结果是区块坐标，取区块中心
+          items.push({ t: k, x: e[0] * CHUNK + 8, z: e[1] * CHUNK + 8 });
+        }
       }
+    }
+    if (wantCamp) {
+      try {
+        const c = await campsInTile(getResults, seed, platform, dimension, tx, tz);
+        for (const it of c) items.push(it);
+      } catch (_) { /* 营地算不出来不影响其它结构 */ }
     }
     done++;
     self.postMessage({ type: 'tile', tx, tz, items, gen });
