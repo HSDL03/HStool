@@ -1,14 +1,13 @@
 /* 结构定位工作线程：加载 chunky 引擎，按区块网格扫描并返回结构方块坐标。
-   引擎的输入输出都以「区块」为单位（1 区块 = 16 方块），这里统一换算。 */
+   引擎的输入输出都以「区块」为单位（1 区块 = 16 方块），这里统一换算。
+   两种任务：
+     scan  —— 给定若干 64×64 区块的格子，返回格子内的结构
+     biome —— 给定区块矩形，返回地表群系（含地表高度）栅格，给地图上色用 */
 
 const WASM_URL = new URL('./chunky.wasm', import.meta.url).href;
 
-const CHUNK = 16;      // 一个区块的边长（方块）
-/* 每次调用扫描的区块数：范围越大单块越大，总块数控制在 4~16 个，
-   既有进度反馈，又不至于把时间耗在反复初始化上 */
-function tileChunks(side) {
-  return Math.min(64, Math.max(16, Math.round(side / 4 / CHUNK)));
-}
+const CHUNK = 16;        // 一个区块的边长（方块）
+const TILE = 64;         // 一格 = 64×64 区块 = 1024 方块
 
 let enginePromise = null;
 
@@ -41,74 +40,85 @@ function boot() {
   return enginePromise;
 }
 
-self.onmessage = async (ev) => {
-  const msg = ev.data || {};
-  if (msg.cmd !== 'search') return;
-  const { seed, edition, dimension, side, pois, cx = 0, cz = 0 } = msg;
+function platformOf(edition) {
+  return {
+    cb3World: {
+      edition,
+      ...(edition === 'Java' ? { javaVersion: 10210 } : { bedrockVersion: 10210 }),
+      config: {},
+    },
+  };
+}
 
-  const half = side / 2;                        // 方块半径
-  const sx0 = Math.floor((cx - half) / CHUNK);  // 起始区块
-  const sz0 = Math.floor((cz - half) / CHUNK);
-  const halfC = Math.ceil(half / CHUNK);
-  const TILE_C = tileChunks(side);
-  const total = Math.ceil((halfC * 2) / TILE_C) ** 2;
+async function doScan(msg) {
+  const { getResults } = await boot();
+  const { seed, edition, dimension, pois, tiles } = msg;
+  const platform = platformOf(edition);
   let done = 0;
-  const map = new Map();
-
-  try {
-    const { getResults } = await boot();
-    self.postMessage({ type: 'status', text: '引擎已就绪，开始计算…' });
-
-    const platform = {
-      cb3World: {
-        edition,
-        ...(edition === 'Java' ? { javaVersion: 10210 } : { bedrockVersion: 10210 }),
-        config: {},
+  for (const [tx, tz] of tiles) {
+    const cx = tx * TILE, cz = tz * TILE;   // 格子索引 → 起始区块
+    const res = await getResults({
+      params: {
+        seed, platform, tileSize: 16, tileScale: 4, biomeFilter: false,
+        dimension, pois, showBiomes: false, biomeHeight: 'worldSurface', showHeights: false,
       },
-    };
-
-    for (let z = sz0; z < sz0 + halfC * 2; z += TILE_C) {
-      for (let x = sx0; x < sx0 + halfC * 2; x += TILE_C) {
-        const res = await getResults({
-          params: {
-            seed,
-            platform,
-            tileSize: 16,
-            tileScale: 0.25,
-            biomeFilter: false,
-            dimension,
-            pois,
-            showBiomes: false,
-            biomeHeight: 'worldSurface',
-            showHeights: false,
-          },
-          tile: { x, z, xL: TILE_C, zL: TILE_C, scale: 0.25 },
-        });
-
-        const out = res && res.poiResults;
-        if (out) {
-          for (const type of Object.keys(out)) {
-            for (const entry of out[type]) {
-              if (!Array.isArray(entry)) continue;
-              // entry[0..1] 是区块坐标，换算成该区块中心的方块坐标
-              const bx = Math.round(entry[0] * CHUNK + 8);
-              const bz = Math.round(entry[1] * CHUNK + 8);
-              if (Math.abs(bx - cx) > half || Math.abs(bz - cz) > half) continue;
-              const key = type + ':' + bx + ':' + bz;
-              if (!map.has(key)) {
-                map.set(key, { type, x: bx, z: bz, meta: entry[2] || null });
-              }
-            }
-          }
-        }
-
-        done++;
-        self.postMessage({ type: 'progress', done, total, found: map.size });
+      tile: { x: cx, z: cz, xL: TILE, zL: TILE, scale: 4 },
+    });
+    const items = [];
+    for (const k in res.poiResults) {
+      const arr = res.poiResults[k];
+      if (!arr) continue;
+      for (const e of arr) {
+        // 结果是区块坐标，取区块中心
+        items.push({ t: k, x: e[0] * CHUNK + 8, z: e[1] * CHUNK + 8 });
       }
     }
+    done++;
+    self.postMessage({ type: 'tile', tx, tz, items });
+    self.postMessage({ type: 'progress', done, total: tiles.length });
+  }
+  self.postMessage({ type: 'batchdone' });
+}
 
-    self.postMessage({ type: 'done', items: Array.from(map.values()), total });
-  } catch (err) {
-    self.postMessage({ type: 'error', message: (err && err.message) || String(err) });
+async function doBiome(msg) {
+  const { getResults } = await boot();
+  const { seed, edition, dimension, x, z, chunksX, chunksZ, tileScale } = msg;
+  let res;
+  try {
+    res = await getResults({
+    params: {
+      seed, platform: platformOf(edition), tileSize: 16, tileScale, biomeFilter: false,
+      dimension, pois: [], showBiomes: true, biomeHeight: 'worldSurface', showHeights: true,
+    },
+      // 群系接口的起点是方块坐标，范围按 4 倍区块数（每个采样点宽 4*tileScale 方块）
+      tile: { x: x / CHUNK, z: z / CHUNK, xL: chunksX, zL: chunksZ, scale: tileScale },
+    });
+  } catch (e) {
+    self.postMessage({ type: 'biomedone', empty: true, message: (e && e.message) || String(e) });
+    return;
+  }
+  if (!res.biomes) {
+    self.postMessage({ type: 'biomedone', empty: true });
+    return;
+  }
+  const transfer = [res.biomes];
+  if (res.heights) transfer.push(res.heights);
+  self.postMessage(
+    {
+      type: 'biomedone', empty: false,
+      x, z, chunksX, chunksZ, tileScale,
+      biome: res.biomes, heights: res.heights || null,
+    },
+    transfer
+  );
+}
+
+self.onmessage = async (ev) => {
+  const msg = ev.data || {};
+  try {
+    if (msg.cmd === 'scan') return await doScan(msg);
+    if (msg.cmd === 'biome') return await doBiome(msg);
+  } catch (e) {
+    self.postMessage({ type: 'error', message: (e && e.message) || String(e) });
   }
 };

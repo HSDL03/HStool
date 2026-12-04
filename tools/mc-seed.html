@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>种子结构查找 · 红石的小站</title>
-<meta name="description" content="输入 Minecraft 种子，选择 Java 版或基岩版，按原版生成规则查找村庄、要塞、神殿、海底神殿等结构坐标，并在地图上查看分布。">
+<meta name="description" content="输入 Minecraft 种子，选择 Java 版或基岩版，按原版生成规则查找村庄、要塞、神殿、海底神殿等结构坐标。地图按地表群系上色，结构用原版方块图标标出，视野范围不限。">
 <meta name="theme-color" content="#101211">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230b0d0c'/><rect x='18' y='18' width='30' height='30' rx='5' fill='%239fd3b4'/><rect x='52' y='18' width='30' height='30' rx='5' fill='%2379b795'/><rect x='18' y='52' width='30' height='30' rx='5' fill='%2379b795'/><rect x='52' y='52' width='30' height='30' rx='5' fill='%239fd3b4'/></svg>">
 <link rel="stylesheet" href="../assets/css/ui.css">
@@ -34,6 +34,7 @@ body{background:var(--ui-bg)}
 .seg button{flex:1;padding:0 8px}
 
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid2 button{grid-column:span 2}
 
 .go{width:100%;height:34px;margin-top:12px}
 
@@ -51,7 +52,7 @@ body{background:var(--ui-bg)}
 .maphead{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--ui-line)}
 .maphead h3{margin:0;font-size:13px;font-weight:600}
 .maphead .cnt{font-size:11.5px;color:var(--ui-faint)}
-.mapbox{position:relative;height:430px;background:var(--ui-stage);touch-action:none;cursor:grab}
+.mapbox{position:relative;height:470px;background:var(--ui-stage);touch-action:none;cursor:grab;overflow:hidden}
 .mapbox.drag{cursor:grabbing}
 #map{display:block;width:100%;height:100%}
 #tip{
@@ -63,11 +64,12 @@ body{background:var(--ui-bg)}
 .mapempty{
   position:absolute;inset:0;display:grid;place-items:center;padding:24px;
   font-size:12.5px;line-height:1.8;color:var(--ui-faint);text-align:center;
-  pointer-events:none;
+  pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.6);
 }
 .mapempty.hidden{display:none}
 .mapfoot{display:flex;align-items:center;gap:8px;padding:9px 12px;border-top:1px solid var(--ui-line);font-size:11.5px;color:var(--ui-faint)}
 .mapfoot .sp{flex:1}
+.mapfoot b{color:var(--ui-dim);font-weight:600;font-variant-numeric:tabular-nums}
 
 .selbar{
   display:none;align-items:center;gap:8px;padding:9px 12px;
@@ -80,15 +82,14 @@ body{background:var(--ui-bg)}
 /* ── 图例 ── */
 .legend{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 16px}
 .legend button{
-  display:inline-flex;align-items:center;gap:6px;height:25px;padding:0 8px;
+  display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px 0 6px;
   border:1px solid var(--ui-line);border-radius:var(--ui-r-sm);
   font-size:11.5px;color:var(--ui-dim);background:transparent;
 }
 .legend button:hover{color:var(--ui-ink);border-color:var(--ui-line-hi)}
 .legend button.on{color:var(--ui-ink);background:var(--ui-sunk);border-color:var(--ui-line-hi)}
-.legend button i{width:7px;height:7px;border-radius:50%;flex:none;background:currentColor;opacity:.9}
 .legend button.off{opacity:.42}
-.legend button.off i{background:var(--ui-faint)}
+.legend button img{width:16px;height:16px;flex:none;image-rendering:pixelated}
 .legend .n{font-size:10.5px;color:var(--ui-faint);font-variant-numeric:tabular-nums}
 .legendtools{display:flex;gap:6px;padding:0 16px 10px}
 
@@ -109,7 +110,7 @@ tbody tr:hover td{background:var(--ui-sunk)}
 tbody tr.on td{background:var(--ui-ac-s)}
 td.num{font-family:var(--ui-mono);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ui-dim)}
 td .nm{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
-td .nm i{width:7px;height:7px;border-radius:50%;flex:none}
+td .nm img{width:18px;height:18px;flex:none;image-rendering:pixelated}
 td.act{text-align:right;width:1%}
 td.act button{white-space:nowrap}
 /* 数量极大的次要特征默认不勾选，避免地图被它们填满 */
@@ -121,7 +122,7 @@ td.act button{white-space:nowrap}
 
 @media (max-width:860px){
   .wrap{grid-template-columns:1fr;padding:14px 12px 36px;gap:12px}
-  .mapbox{height:330px}
+  .mapbox{height:360px}
   .col.left{order:1}
   .col.right{order:2}
   .maphead,.listhead{padding:10px 12px}
@@ -177,26 +178,17 @@ td.act button{white-space:nowrap}
         </label>
 
         <label class="fld">
-          <span>范围</span>
-          <div class="seg" id="side" role="group" aria-label="搜索范围">
-            <button data-v="512" aria-pressed="false">512</button>
-            <button data-v="1024" class="on" aria-pressed="true">1024</button>
-            <button data-v="2048" aria-pressed="false">2048</button>
-            <button data-v="4096" aria-pressed="false">4096</button>
-          </div>
-        </label>
-
-        <label class="fld">
-          <span>地图中心（X / Z）</span>
+          <span>跳到坐标（X / Z）</span>
           <div class="grid2">
             <input type="text" id="cx" value="0" inputmode="numeric" aria-label="中心 X 坐标" placeholder="X">
             <input type="text" id="cz" value="0" inputmode="numeric" aria-label="中心 Z 坐标" placeholder="Z">
+            <button class="bt" id="jump">跳到这个位置</button>
           </div>
         </label>
 
         <button class="bt pri go" id="go">查找结构</button>
         <div class="bar" id="bar"><i></i></div>
-        <div class="status" id="status">输入种子后开始查找。范围以「地图中心」为准，单位为方块。</div>
+        <div class="status" id="status">输入种子后点「查找结构」。范围不限，地图看到哪里就查到那里。</div>
       </div>
     </section>
 
@@ -216,12 +208,12 @@ td.act button{white-space:nowrap}
         <h3>结构分布</h3>
         <span class="cnt" id="mapcnt">尚未查找</span>
         <span class="sp"></span>
-        <button class="bt sm" id="fit">复位视图</button>
+        <button class="bt sm" id="fit">回到原点</button>
       </div>
       <div class="mapbox" id="mapbox">
         <canvas id="map"></canvas>
         <div id="tip"></div>
-        <div class="mapempty" id="mapempty">输入种子后，结构会标在这里<br>滚轮缩放 · 拖动平移 · 点击圆点查看坐标</div>
+        <div class="mapempty" id="mapempty">输入种子后，结构会随视野自动出现<br>滚轮 / 双指缩放 · 拖动平移 · 点击图标查看坐标</div>
       </div>
       <div class="selbar" id="selbar">
         <span id="seltxt"></span>
@@ -231,9 +223,9 @@ td.act button{white-space:nowrap}
         <button class="bt sm ghost" id="clearSel">取消选择</button>
       </div>
       <div class="mapfoot">
-        <span id="footinfo">缩放 <b id="zoomlab">1.0×</b></span>
+        <span id="footinfo">缩放 <b id="zoomlab">1.0×</b> · 已扫描 <b id="tilecnt">0</b> 格</span>
         <span class="sp"></span>
-        <span id="attrib">规则与原版一致，已校验生物群系</span>
+        <span id="biomelab" class="hide-sm">地表—</span>
       </div>
     </section>
 
@@ -274,64 +266,151 @@ td.act button{white-space:nowrap}
 <script>
 "use strict";
 
-/* ── 结构清单（只列真正的结构；出生点、史莱姆区块等不在此列） ───────── */
+/* ── 结构清单 ──────────────────────────────────────────────────────────
+   [类型, 名称, 标记色, 代表方块贴图]
+   代表方块取自原版贴图（assets/mc-textures），跟 zh.minecraft.wiki 的结构条目一致。 */
 const STRUCTS = {
   overworld: [
-    ["village", "村庄", "#e6c07b"],
-    ["stronghold", "要塞", "#a99be0"],
-    ["mineshaft", "废弃矿井", "#9aa3ab"],
-    ["woodlandMansion", "林地府邸", "#7fbf8a"],
-    ["pillagerOutpost", "掠夺者前哨站", "#d98d8d"],
-    ["oceanMonument", "海底神殿", "#5fa8bf"],
-    ["oceanRuin", "海底废墟", "#6fb8c9"],
-    ["shipwreck", "沉船", "#8fb3c9"],
-    ["desertTemple", "沙漠神殿", "#d9b06b"],
-    ["jungleTemple", "丛林神庙", "#7fbf9a"],
-    ["witchHut", "女巫小屋", "#b98fd9"],
-    ["igloo", "雪屋", "#bcd6e8"],
-    ["ruinedPortalOverworld", "废弃传送门", "#b07fd9"],
-    ["ancientCity", "远古城市", "#8a8fd6"],
-    ["trialChamber", "试炼密室", "#a0b8a8"],
-    ["trailRuin", "古迹废墟", "#c9a07f"],
-    ["desertWell", "沙漠水井", "#d9c58a"],
-    ["amethystGeode", "紫晶洞", "#b78fd9"],
-    ["buriedTreasure", "埋藏的宝藏", "#e0b060"],
-    ["fossil", "化石", "#c9c9b0"]
+    ["village", "村庄", "#e6c07b", "hay_block_side"],
+    ["stronghold", "要塞", "#a99be0", "stone_bricks"],
+    ["mineshaft", "废弃矿井", "#9aa3ab", "rail"],
+    ["woodlandMansion", "林地府邸", "#7fbf8a", "dark_oak_planks"],
+    ["pillagerOutpost", "掠夺者前哨站", "#d98d8d", "dark_oak_log"],
+    ["oceanMonument", "海底神殿", "#5fa8bf", "prismarine"],
+    ["oceanRuin", "海底废墟", "#6fb8c9", "sandstone"],
+    ["shipwreck", "沉船", "#8fb3c9", "spruce_planks"],
+    ["desertTemple", "沙漠神殿", "#d9b06b", "chiseled_sandstone"],
+    ["jungleTemple", "丛林神庙", "#7fbf9a", "mossy_cobblestone"],
+    ["witchHut", "女巫小屋", "#b98fd9", "spruce_planks"],
+    ["igloo", "雪屋", "#bcd6e8", "snow"],
+    ["ruinedPortalOverworld", "废弃传送门", "#b07fd9", "obsidian"],
+    ["ancientCity", "远古城市", "#8a8fd6", "sculk"],
+    ["trialChamber", "试炼密室", "#a0b8a8", "copper_block"],
+    ["trailRuin", "古迹废墟", "#c9a07f", "mud_bricks"],
+    ["desertWell", "沙漠水井", "#d9c58a", "sand"],
+    ["amethystGeode", "紫晶洞", "#b78fd9", "amethyst_block"],
+    ["buriedTreasure", "埋藏的宝藏", "#e0b060", "sand"],
+    ["fossil", "化石", "#c9c9b0", "bone_block_side"]
   ],
   nether: [
-    ["netherFortress", "下界要塞", "#d98d6b"],
-    ["bastionRemnant", "堡垒遗迹", "#b08f8f"],
-    ["ruinedPortalNether", "废弃传送门（下界）", "#b07fd9"]
+    ["netherFortress", "下界要塞", "#d98d6b", "nether_bricks"],
+    ["bastionRemnant", "堡垒遗迹", "#b08f8f", "polished_blackstone"],
+    ["ruinedPortalNether", "废弃传送门（下界）", "#b07fd9", "crying_obsidian"]
   ],
   end: [
-    ["endCity", "末地城", "#c9a0e0"],
-    ["endGateway", "末地折跃门", "#9f8fd9"]
+    ["endCity", "末地城", "#c9a0e0", "purpur_block"],
+    ["endGateway", "末地折跃门", "#9f8fd9", "end_stone"]
   ]
 };
 
+const TEX_BASE = "../assets/mc-textures/";
 const DIM_LABEL = { overworld: "主世界", nether: "下界", end: "末地" };
-const ALL_TYPES = Object.values(STRUCTS).flat().reduce((m, s) => (m[s[0]] = { name: s[1], color: s[2] }, m), {});
+const ALL_TYPES = {};
+for (const dim in STRUCTS) {
+  for (const s of STRUCTS[dim]) ALL_TYPES[s[0]] = { name: s[1], color: s[2], icon: s[3] };
+}
 
-/* 数量极多的小型特征默认关掉，地图才看得清主干结构 */
-const DENSE = new Set(["amethystGeode", "fossil", "desertWell", "buriedTreasure"]);
+/* 数量极多的小型特征，默认不勾选，地图才看得清主干结构 */
+const DENSE = new Set(["amethystGeode", "fossil", "desertWell", "buriedTreasure", "mineshaft", "oceanRuin"]);
 const defaultOn = (dim) => STRUCTS[dim].map((s) => s[0]).filter((t) => !DENSE.has(t));
 
+/* ── 地表配色：按引擎给出的群系给地面上色 ─────────────────────────────── */
+const BSURF = new Array(256).fill("#5d7a48");
+const BNAME = new Array(256).fill("地表");
+function biomes(ids, name, color) {
+  for (const id of ids) { BSURF[id] = color; BNAME[id] = name; }
+}
+biomes([0], "海洋", "#23405d");
+biomes([24], "深海", "#1b3249");
+biomes([10], "冻洋", "#6d97a8");
+biomes([50], "冻洋深处", "#5b8496");
+biomes([46], "冷水海洋", "#24475c");
+biomes([49], "冷水深海", "#1c3a4b");
+biomes([45], "温水海洋", "#235a6d");
+biomes([48], "温水深海", "#1d4b5d");
+biomes([44], "暖水海洋", "#23707c");
+biomes([47], "暖水深海", "#1d5f6b");
+biomes([7], "河流", "#26526f");
+biomes([11], "冻河", "#7ba2b0");
+biomes([1], "平原", "#6f9445");
+biomes([129], "向日葵平原", "#7a9c48");
+biomes([4], "森林", "#4a7433");
+biomes([132], "繁花森林", "#557f38");
+biomes([27, 28, 155, 156], "白桦森林", "#66924a");
+biomes([29, 157], "黑森林", "#3a5c2a");
+biomes([18], "疏林山地", "#4a7433");
+biomes([5, 19, 133], "针叶林", "#4d6f4a");
+biomes([30, 31, 158], "积雪针叶林", "#5f7a68");
+biomes([32, 33, 160, 161], "原始云杉林", "#3f6640");
+biomes([6, 134], "沼泽", "#4a6440");
+biomes([177], "红树林沼泽", "#3d6349");
+biomes([178], "樱花树林", "#b98a9a");
+biomes([179], "苍白之园", "#8b988b");
+biomes([180], "草甸", "#7aa050");
+biomes([181], "雪林", "#6b8a6c");
+biomes([21, 22, 23, 149, 151], "丛林", "#2e6b31");
+biomes([168, 169], "竹林", "#4f8134");
+biomes([35, 163], "热带草原", "#9d9a55");
+biomes([36, 164], "热带高原", "#a3a05c");
+biomes([3, 131], "风袭丘陵", "#7c8585");
+biomes([34], "风袭森林", "#6f7d63");
+biomes([20], "山地边缘", "#7d8580");
+biomes([2, 17, 130], "沙漠", "#c9b482");
+biomes([37, 39, 167], "恶地", "#a8683f");
+biomes([38, 166], "疏林恶地", "#a87b4b");
+biomes([165], "侵蚀恶地", "#9c5f38");
+biomes([12], "积雪平原", "#cfd9d6");
+biomes([13], "积雪山地", "#dde6e4");
+biomes([140], "冰刺之地", "#c3d8dd");
+biomes([26], "积雪沙滩", "#d9ded7");
+biomes([16], "沙滩", "#d6c99a");
+biomes([25], "石岸", "#8b9195");
+biomes([14, 15], "蘑菇岛", "#8d7263");
+biomes([182], "积雪山坡", "#d5dfdc");
+biomes([183], "尖峭山峰", "#b3bdc0");
+biomes([184], "冰封山峰", "#cbd8dc");
+biomes([185], "裸岩山峰", "#9aa2a4");
+biomes([174], "溶洞", "#94806f");
+biomes([175], "繁茂洞穴", "#4e7a44");
+biomes([176], "深暗之域", "#263434");
+biomes([127], "虚空", "#0c0c0c");
+biomes([8], "下界荒地", "#6d2f2c");
+biomes([170], "灵魂沙峡谷", "#5d4b3c");
+biomes([171], "绯红森林", "#7a2f2f");
+biomes([172], "诡异森林", "#2f5e57");
+biomes([173], "玄武岩三角洲", "#4a4a4d");
+biomes([9], "末地", "#d6d2a4");
+biomes([40, 41, 42, 43], "末地岛屿", "#cdc79a");
+
+const RGB = BSURF.map((h) => [
+  parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)
+]);
+
 const $ = (id) => document.getElementById(id);
+
+const TILE_BLOCKS = 1024;                    // 一格扫描范围 = 1024×1024 方块
+const TILE_CHUNKS = TILE_BLOCKS / 16;
+const MAX_TILES = 260;                       // 一次最多补扫的格子数
+const MAX_SPAN = 8192;                       // 视野最大跨度，超过就不再缩小
 
 const state = {
   edition: "Java",
   dimension: "overworld",
-  side: 1024,
-  cx: 0,
-  cz: 0,
+  seed: null,
   items: [],
   selected: null,
   filter: new Set(defaultOn("overworld")),
-  view: { cx: 0, cz: 0, scale: 0.4 },
-  worker: null,
+  view: { cx: 0, cz: 0, scale: 0.42 },
+  tiles: new Map(),        // "tx,tz" → 结构数组
+  queue: [],               // 待扫描格子
+  scanning: false,
+  seen: false,             // 是否已经成功查过（之后随视野自动扫）
+  scannedPois: new Set(),  // 缓存里已经包含的结构类型
   busy: false,
-  lastMs: 0,
-  searched: false
+  worker: null,
+  terrain: null,
+  biomeBusy: false,
+  biomeWait: false
 };
 
 /* ── 种子解析：数字保留 64 位，文字按 Java String.hashCode ───────────── */
@@ -365,81 +444,76 @@ function seg(el, onPick) {
 
 seg($("edition"), (v) => {
   state.edition = v;
-  if (v === "Bedrock" && state.side > 1024) {
-    state.side = 1024;
-    const b = $("side").querySelector('button[data-v="1024"]');
-    [...$("side").querySelectorAll("button")].forEach((x) => {
-      const on = x === b;
-      x.classList.toggle("on", on);
-      x.setAttribute("aria-pressed", on ? "true" : "false");
-    });
-    toast("基岩版最大范围 1024");
-  }
-  syncSide();
+  resetSearch();
+  setStatus("版本已切到" + (v === "Java" ? " Java 版" : " 基岩版") + "，重新查找即可。");
 });
 
 seg($("dimension"), (v) => {
   state.dimension = v;
   state.filter = new Set(defaultOn(v));
   renderLegend();
-  // 维度和结构都变了，旧结果不再对应
-  state.items = [];
-  state.searched = false;
-  state.selected = null;
-  renderAll();
-  $("mapempty").textContent = "维度已切换，请重新查找";
-  $("mapempty").classList.remove("hidden");
-  setStatus("维度：" + DIM_LABEL[v] + "，点击「查找结构」开始。");
+  resetSearch();
+  setStatus("维度：" + DIM_LABEL[v] + "，点「查找结构」开始。");
+  draw();
 });
-
-seg($("side"), (v) => {
-  state.side = +v;
-});
-
-function syncSide() {
-  const off = state.edition === "Bedrock";
-  for (const v of ["2048", "4096"]) {
-    const b = $("side").querySelector('button[data-v="' + v + '"]');
-    if (!b) continue;
-    b.disabled = off;
-    b.style.opacity = off ? ".35" : "";
-    b.title = off ? "基岩版最大范围 1024" : (v === "4096" ? "范围大，计算需要十几秒" : "");
-  }
-}
 
 /* ── 图例 ─────────────────────────────────────────────────────────────── */
-function renderLegend(counts) {
+function renderLegend() {
   const box = $("legend");
   const list = STRUCTS[state.dimension];
+  const c = counts();
   box.innerHTML = "";
-  for (const [type, name, color] of list) {
+  for (const [type, name, , icon] of list) {
     const b = document.createElement("button");
     b.type = "button";
     b.dataset.type = type;
     const on = state.filter.has(type);
     b.className = (on ? "on" : "off") + (DENSE.has(type) ? " dense" : "");
     b.title = DENSE.has(type) ? name + "（数量很多，默认不显示）" : name;
-    b.innerHTML = '<i style="background:' + color + '"></i>' + name +
-      (counts && counts[type] ? '<span class="n">' + counts[type] + "</span>" : "");
+    b.innerHTML = '<img src="' + TEX_BASE + icon + '.png" alt="">' + name +
+      (c[type] ? '<span class="n">' + c[type] + "</span>" : "");
     b.addEventListener("click", () => {
-      if (state.filter.has(type)) state.filter.delete(type);
+      const wasOn = state.filter.has(type);
+      if (wasOn) state.filter.delete(type);
       else state.filter.add(type);
-      b.classList.toggle("on", state.filter.has(type));
-      b.classList.toggle("off", !state.filter.has(type));
+      b.classList.toggle("on", !wasOn);
+      b.classList.toggle("off", wasOn);
+      if (!wasOn && !state.scannedPois.has(type) && state.seen) {
+        // 新类型之前没扫过：清缓存重扫当前视野
+        state.tiles.clear();
+        state.items = [];
+        state.scannedPois = new Set(state.filter);
+        schedule(true);
+      }
       renderAll();
     });
     box.appendChild(b);
   }
 }
 
+function rescanIfNeeded() {
+  if (!state.seen) return;
+  const missing = [...state.filter].some((t) => !state.scannedPois.has(t));
+  if (missing) {
+    state.tiles.clear();
+    state.items = [];
+    state.scannedPois = new Set(state.filter);
+    schedule(true);
+  }
+}
+
 $("allOn").onclick = () => {
   state.filter = new Set(STRUCTS[state.dimension].map((s) => s[0]));
-  renderLegend(counts());
+  rescanIfNeeded();
+  renderLegend();
   renderAll();
 };
 $("allOff").onclick = () => {
   state.filter.clear();
-  renderLegend(counts());
+  state.tiles.clear();
+  state.items = [];
+  state.scannedPois = new Set();
+  renderLegend();
   renderAll();
 };
 
@@ -449,117 +523,20 @@ function counts() {
   return c;
 }
 
-/* ── 查找 ─────────────────────────────────────────────────────────────── */
-$("go").onclick = start;
-$("seed").addEventListener("keydown", (e) => { if (e.key === "Enter") start(); });
-$("paste").onclick = async () => {
-  try {
-    const t = await navigator.clipboard.readText();
-    if (t) { $("seed").value = t.trim(); $("seed").focus(); }
-  } catch (_) { toast("浏览器没有给剪贴板权限"); }
-};
-
+/* ── 状态 / 进度 ──────────────────────────────────────────────────────── */
 function setStatus(text, err) {
   const el = $("status");
   el.textContent = text;
   el.classList.toggle("err", !!err);
 }
-
 function setProgress(done, total) {
   const bar = $("bar");
+  if (!total) { bar.classList.remove("on"); return; }
   bar.classList.add("on");
   bar.querySelector("i").style.width = Math.round((done / total) * 100) + "%";
 }
 
-function start() {
-  if (state.busy) return;
-  let seed;
-  try { seed = parseSeed($("seed").value); }
-  catch (e) { setStatus(e.message, true); $("seed").focus(); return; }
-
-  const cx = Math.round(Number($("cx").value) || 0);
-  const cz = Math.round(Number($("cz").value) || 0);
-  if (!Number.isFinite(cx) || !Number.isFinite(cz)) { setStatus("中心坐标要填数字", true); return; }
-  state.cx = cx;
-  state.cz = cz;
-
-  const pois = STRUCTS[state.dimension].map((s) => s[0]).filter((t) => state.filter.has(t));
-  if (!pois.length) { setStatus("至少勾选一种结构。", true); return; }
-
-  state.busy = true;
-  state.searched = false;
-  state.items = [];
-  state.selected = null;
-  state.filter = new Set(pois);
-  $("go").disabled = true;
-  $("mapempty").classList.add("hidden");
-  $("selbar").classList.remove("on");
-  renderAll();
-  setStatus("正在载入结构引擎…");
-  setProgress(0, 1);
-
-  if (!state.worker) {
-    state.worker = new Worker("../assets/vendor/mc-seed/worker.js", { type: "module" });
-    state.worker.onmessage = onWorker;
-    state.worker.onerror = (e) => finishError(e.message || "结构引擎运行失败");
-  }
-
-  state.t0 = performance.now();
-  state.worker.postMessage({
-    cmd: "search",
-    seed,
-    edition: state.edition,
-    dimension: state.dimension,
-    side: state.side,
-    cx: state.cx,
-    cz: state.cz,
-    pois
-  });
-}
-
-function onWorker(e) {
-  const m = e.data || {};
-  if (m.type === "status") { setStatus(m.text); return; }
-  if (m.type === "progress") {
-    setStatus("正在计算：第 " + m.done + "/" + m.total + " 块区域，已找到 " + m.found + " 个结构…");
-    setProgress(m.done, m.total);
-    return;
-  }
-  if (m.type === "error") { finishError(m.message); return; }
-  if (m.type !== "done") return;
-
-  const half = state.side / 2;
-  state.items = m.items.filter((it) =>
-    Math.abs(it.x - state.cx) <= half && Math.abs(it.z - state.cz) <= half
-  );
-  state.searched = true;
-  state.lastMs = performance.now() - state.t0;
-  state.busy = false;
-  $("go").disabled = false;
-  $("bar").classList.remove("on");
-
-  if (!state.items.length) {
-    setStatus("这个范围内没有找到所选结构。可以扩大范围或换几个结构再试。");
-    $("mapempty").textContent = "没有找到结构";
-    $("mapempty").classList.remove("hidden");
-  } else {
-    setStatus("完成：共 " + state.items.length + " 个结构，用时 " + (state.lastMs / 1000).toFixed(1) + " 秒。");
-  }
-
-  renderLegend(counts());
-  renderAll();
-  fitView();
-}
-
-function finishError(msg) {
-  state.busy = false;
-  $("go").disabled = false;
-  $("bar").classList.remove("on");
-  setStatus(msg || "查找失败", true);
-  toast(msg || "查找失败");
-}
-
-/* ── 地图 ─────────────────────────────────────────────────────────────── */
+/* ── 地图视图 ─────────────────────────────────────────────────────────── */
 const canvas = $("map");
 const ctx = canvas.getContext("2d");
 const box = $("mapbox");
@@ -577,6 +554,7 @@ function resize() {
   canvas.style.height = H + "px";
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   draw();
+  if (state.seen) schedule(false);
 }
 new ResizeObserver(resize).observe(box);
 
@@ -588,15 +566,313 @@ function toWorld(sx, sy) {
   return [ state.view.cx + (sx - W / 2) / state.view.scale,
            state.view.cz + (sy - H / 2) / state.view.scale ];
 }
-
-function fitView() {
-  const s = Math.min(W, H) / (state.side * 1.12);
-  state.view = { cx: state.cx, cz: state.cz, scale: Math.max(0.02, Math.min(1.2, s)) };
-  draw();
+function minScale() {
+  return Math.max(W, H) / MAX_SPAN;
+}
+function clampScale(s) {
+  return Math.max(minScale(), Math.min(3, s));
 }
 
-$("fit").onclick = fitView;
+/* ── 扫描调度 ─────────────────────────────────────────────────────────── */
+let scanTimer = 0, terrainTimer = 0;
 
+function schedule(immediate) {
+  clearTimeout(scanTimer);
+  clearTimeout(terrainTimer);
+  const run = () => { ensureCoverage(); updateTerrain(); };
+  if (immediate) run();
+  else {
+    scanTimer = setTimeout(ensureCoverage, 260);
+    terrainTimer = setTimeout(updateTerrain, 180);
+  }
+}
+
+function ensureWorker() {
+  if (state.worker) return state.worker;
+  const w = new Worker("../assets/vendor/mc-seed/worker.js", { type: "module" });
+  w.onmessage = onWorker;
+  w.onerror = (e) => finishError(e.message || "结构引擎运行失败");
+  state.worker = w;
+  return w;
+}
+
+function tileKey(tx, tz) {
+  return tx + "," + tz;
+}
+
+const TILE_CACHE_MAX = 700;
+function putTile(key, arr) {
+  if (state.tiles.size >= TILE_CACHE_MAX && !state.tiles.has(key)) {
+    const oldest = state.tiles.keys().next().value;
+    if (oldest !== undefined) state.tiles.delete(oldest);
+  }
+  state.tiles.set(key, arr);
+}
+
+function ensureCoverage() {
+  if (!state.seen) return;
+  const [x0, z0] = toWorld(0, 0);
+  const [x1, z1] = toWorld(W, H);
+  const pad = 128;
+  const tx0 = Math.floor((x0 - pad) / TILE_BLOCKS);
+  const tx1 = Math.floor((x1 + pad) / TILE_BLOCKS);
+  const tz0 = Math.floor((z0 - pad) / TILE_BLOCKS);
+  const tz1 = Math.floor((z1 + pad) / TILE_BLOCKS);
+  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+  if (!state.filter.size) return;
+  const need = [];
+  for (let tz = tz0; tz <= tz1; tz++) {
+    for (let tx = tx0; tx <= tx1; tx++) {
+      if (state.tiles.has(tileKey(tx, tz))) continue;
+      const cx = (tx + 0.5) * TILE_BLOCKS, cz = (tz + 0.5) * TILE_BLOCKS;
+      need.push({ tx, tz, d: (cx - mx) ** 2 + (cz - mz) ** 2 });
+    }
+  }
+  if (!need.length) { renderAll(); return; }
+  need.sort((a, b) => a.d - b.d);
+  const now = need.slice(0, MAX_TILES);
+  const inQueue = new Set(state.queue.map((q) => tileKey(q[0], q[1])));
+  for (const t of now) {
+    const k = tileKey(t.tx, t.tz);
+    if (inQueue.has(k)) continue;
+    inQueue.add(k);
+    state.queue.push([t.tx, t.tz]);
+  }
+  pump();
+}
+
+function pump() {
+  if (state.scanning || state.biomeBusy || !state.queue.length) return;
+  const batch = state.queue.splice(0, 8);
+  state.scanning = true;
+  state.batchTotal = batch.length;
+  state.batchDone = 0;
+  setProgress(0, batch.length);
+  setStatus("正在计算 " + batch.length + " 格区域…");
+  ensureWorker().postMessage({
+    cmd: "scan",
+    seed: state.seed,
+    edition: state.edition,
+    dimension: state.dimension,
+    pois: [...state.filter],
+    tiles: batch
+  });
+}
+
+function onWorker(e) {
+  const m = e.data || {};
+  if (m.type === "progress") {
+    state.batchDone = m.done;
+    setProgress(m.done, m.total);
+    return;
+  }
+  if (m.type === "tile") {
+    const key = tileKey(m.tx, m.tz);
+    const arr = state.tiles.get(key) || [];
+    for (const it of m.items) arr.push({ type: it.t, x: it.x, z: it.z });
+    putTile(key, arr);
+    recompose();
+    return;
+  }
+  if (m.type === "batchdone") {
+    state.scanning = false;
+    setProgress(1, 1);
+    if (state.queue.length) { pump(); return; }
+    if (state.biomeWait) { state.biomeWait = false; updateTerrain(); }
+    $("bar").classList.remove("on");
+    state.busy = false;
+    $("go").disabled = false;
+    recompose();
+    updateStatus();
+    return;
+  }
+  if (m.type === "biomedone") {
+    state.biomeBusy = false;
+    if (m.empty || !m.biome) { state.terrain = null; }
+    else { state.terrain = buildTerrain(m); }
+    draw();
+    if (state.biomeWait) { state.biomeWait = false; updateTerrain(); }
+    pump();
+    return;
+  }
+  if (m.type === "error") { console.error("工作线程：", m.message); finishError(m.message); return; }
+}
+
+function finishError(msg) {
+  state.scanning = false;
+  state.biomeBusy = false;
+  state.biomeWait = false;
+  state.busy = false;
+  $("go").disabled = false;
+  $("bar").classList.remove("on");
+  setStatus(msg || "查找失败", true);
+  toast(msg || "查找失败");
+}
+
+let composeQueued = false;
+function recompose() {
+  if (composeQueued) return;
+  composeQueued = true;
+  requestAnimationFrame(() => { composeQueued = false; composeNow(); });
+}
+
+function composeNow() {
+  const seen = new Set();
+  const out = [];
+  for (const arr of state.tiles.values()) {
+    for (const it of arr) {
+      const k = it.type + ":" + it.x + ":" + it.z;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(it);
+    }
+  }
+  state.items = out;
+  if (state.selected) {
+    const s = state.selected;
+    const hit = out.find((it) => it.type === s.type && it.x === s.x && it.z === s.z);
+    state.selected = hit || null;
+    if (!hit) $("selbar").classList.remove("on");
+  }
+  $("mapempty").classList.add("hidden");
+  renderAll();
+  renderLegend();
+}
+
+function updateStatus() {
+  const n = state.tiles.size;
+  if (!n) return;
+  if (!state.items.length) {
+    setStatus("视野内还没有找到所选结构，换个方向或缩小看看。");
+    return;
+  }
+  const near = visible().filter((it) => inViewPad(it, 0.4)).length;
+  setStatus("已扫描 " + n + " 格，当前视野有 " + near + " 个结构。");
+}
+
+/* ── 地表：群系栅格 ───────────────────────────────────────────────────── */
+function updateTerrain() {
+  if (!state.seen || state.dimension !== "overworld") {
+    state.terrain = null;
+    draw();
+    return;
+  }
+  if (!W || !H) return;
+  if (state.scanning || state.biomeBusy) { state.biomeWait = true; return; }
+  const [x0, z0] = toWorld(0, 0);
+  const [x1, z1] = toWorld(W, H);
+  const bx0 = Math.floor(x0 / 256) * 256;
+  const bz0 = Math.floor(z0 / 256) * 256;
+  const bx1 = Math.ceil(x1 / 256) * 256;
+  const bz1 = Math.ceil(z1 / 256) * 256;
+  const chunksX = Math.max(16, Math.min(2048, (bx1 - bx0) / 16));
+  const chunksZ = Math.max(16, Math.min(2048, (bz1 - bz0) / 16));
+  // 采样间距 = 16*tileScale 方块；控制样本数在 ~420 以内
+  let ts = 1;
+  while (chunksX / ts > 420 || chunksZ / ts > 420) ts *= 2;
+  ts = Math.min(64, ts);
+  state.biomeBusy = true;
+  ensureWorker().postMessage({
+    cmd: "biome",
+    seed: state.seed,
+    edition: state.edition,
+    dimension: state.dimension,
+    x: bx0, z: bz0, chunksX, chunksZ, tileScale: ts
+  });
+}
+
+function buildTerrain(m) {
+  const w = Math.round(m.chunksX / m.tileScale);
+  const h = Math.round(m.chunksZ / m.tileScale);
+  const n = w * h;
+  if (!w || !h) return null;
+  const ids = new Uint8Array(m.biome, 0, w * h);
+  let hs = null, hsScale = 1;
+  if (m.heights && m.heights.byteLength >= n * 2) {
+    if (m.heights.byteLength === n * 4) hs = new Float32Array(m.heights, 0, n);
+    else hs = new Int16Array(m.heights, 0, n);
+    hsScale = 16 * m.tileScale;     // 相邻采样点的方块间距
+  }
+  const cv = document.createElement("canvas");
+  cv.width = w; cv.height = h;
+  const c2 = cv.getContext("2d");
+  const img = c2.createImageData(w, h);
+  const px = img.data;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const c = RGB[ids[i]] || RGB[1];
+      let k = 1;
+      if (hs) {
+        const xl = hs[y * w + Math.max(0, x - 1)], xr = hs[y * w + Math.min(w - 1, x + 1)];
+        const yd = hs[Math.max(0, y - 1) * w + x], yu = hs[Math.min(h - 1, y + 1) * w + x];
+        k = 1 + Math.max(-0.18, Math.min(0.18, ((xl - xr) * 0.6 + (yd - yu) * 0.4) / (hsScale * 0.9)));
+      }
+      const o = i * 4;
+      px[o] = Math.min(255, c[0] * k);
+      px[o + 1] = Math.min(255, c[1] * k);
+      px[o + 2] = Math.min(255, c[2] * k);
+      px[o + 3] = 255;
+    }
+  }
+  c2.putImageData(img, 0, 0);
+  return { x: m.x, z: m.z, wBlocks: m.chunksX * 16, hBlocks: m.chunksZ * 16, canvas: cv, ids, w, h };
+}
+
+/* ── 方块图标：把 16px 贴图画成等轴测小方块 ───────────────────────────── */
+const texCache = new Map();     // 贴图路径 → Image
+const isoCache = new Map();     // 贴图路径 → canvas
+
+function texOf(icon) {
+  const path = TEX_BASE + icon + ".png";
+  let img = texCache.get(path);
+  if (img) return img;
+  img = new Image();
+  img.src = path;
+  img.onload = () => { isoCache.delete(path); draw(); };
+  texCache.set(path, img);
+  return img;
+}
+
+function isoOf(icon) {
+  const path = TEX_BASE + icon + ".png";
+  const hit = isoCache.get(path);
+  if (hit) return hit;
+  const img = texCache.get(path) || texOf(icon);
+  if (!img.complete || !img.naturalWidth) return null;
+  const S = 64, hw = 32, th = 18, bh = 36;
+  const cv = document.createElement("canvas");
+  cv.width = S; cv.height = th + bh;
+  const c = cv.getContext("2d");
+  c.imageSmoothingEnabled = false;
+
+  const face = (ox, oy, ux, uy, vx, vy, shade) => {
+    c.save();
+    c.beginPath();
+    c.moveTo(ox, oy);
+    c.lineTo(ox + ux, oy + uy);
+    c.lineTo(ox + ux + vx, oy + uy + vy);
+    c.lineTo(ox + vx, oy + vy);
+    c.closePath();
+    c.clip();
+    c.setTransform(ux / 16, uy / 16, vx / 16, vy / 16, ox, oy);
+    c.drawImage(img, 0, 0, 16, 16, 0, 0, 16, 16);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    if (shade > 0) {
+      c.fillStyle = "rgba(0,0,0," + shade + ")";
+      c.fillRect(0, 0, cv.width, cv.height);
+    }
+    c.restore();
+  };
+  // 顶面（亮）、左面、右面（暗）
+  face(0, th, hw, -th, hw, th, 0);
+  face(0, th, 0, bh, hw, th, 0.28);
+  face(hw, th * 2, hw, -th, 0, bh, 0.46);
+  isoCache.set(path, cv);
+  return cv;
+}
+
+/* ── 绘制 ─────────────────────────────────────────────────────────────── */
 function visible() {
   return state.items.filter((it) => state.filter.has(it.type));
 }
@@ -604,16 +880,32 @@ function visible() {
 function draw() {
   if (!W || !H) return;
   const v = state.view;
-  ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = "#0e100f";
+  const base = state.dimension === "nether" ? "#1a1010" : state.dimension === "end" ? "#151510" : "#0d0f0e";
+  ctx.fillStyle = base;
   ctx.fillRect(0, 0, W, H);
 
-  // 网格：自动选一个屏幕上 48~140px 的步长
-  const steps = [16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192];
-  let step = steps[0];
-  for (const s of steps) { if (s * v.scale >= 52) { step = s; break; } step = s; }
+  // 地表
+  if (state.terrain) {
+    const t = state.terrain;
+    const [sx, sy] = toScreen(t.x, t.z);
+    const wpx = t.wBlocks * v.scale, hpx = t.hBlocks * v.scale;
+    const pxPerCell = (t.wBlocks / t.w) * v.scale;
+    const blur = Math.max(0.4, Math.min(3.2, pxPerCell * 0.3));
+    ctx.save();
+    ctx.filter = "blur(" + blur.toFixed(1) + "px) saturate(.72) brightness(.72)";
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(t.canvas, sx - 1, sy - 1, wpx + 2, hpx + 2);
+    ctx.restore();
+    ctx.fillStyle = "rgba(13,15,14,.22)";
+    ctx.fillRect(0, 0, W, H);
+  }
 
-  const half = state.side / 2;
+  // 网格：自动选屏幕上 48~140px 的步长
+  const steps = [16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192];
+  let step = steps[steps.length - 1];
+  for (const s of steps) if (s * v.scale >= 56) { step = s; break; }
+
   const [x0, y0] = toWorld(0, 0);
   const [x1, y1] = toWorld(W, H);
 
@@ -632,92 +924,120 @@ function draw() {
 
   // 坐标轴
   const [ax, ay] = toScreen(0, 0);
-  ctx.strokeStyle = "rgba(159,211,180,.30)";
+  ctx.strokeStyle = "rgba(159,211,180,.34)";
   ctx.beginPath();
-  ctx.moveTo(Math.round(ax) + .5, 0); ctx.lineTo(Math.round(ax) + .5, H);
-  ctx.moveTo(0, Math.round(ay) + .5); ctx.lineTo(W, Math.round(ay) + .5);
+  if (ax >= 0 && ax <= W) { ctx.moveTo(Math.round(ax) + .5, 0); ctx.lineTo(Math.round(ax) + .5, H); }
+  if (ay >= 0 && ay <= H) { ctx.moveTo(0, Math.round(ay) + .5); ctx.lineTo(W, Math.round(ay) + .5); }
   ctx.stroke();
 
-  // 搜索范围
-  const [rx, ry] = toScreen(state.cx - half, state.cz - half);
-  const [rx2, ry2] = toScreen(state.cx + half, state.cz + half);
-  ctx.strokeStyle = "rgba(159,211,180,.22)";
-  ctx.setLineDash([4, 5]);
-  ctx.strokeRect(rx + .5, ry + .5, rx2 - rx, ry2 - ry);
-  ctx.setLineDash([]);
-
-  // 中心点
-  if (state.cx || state.cz) {
-    const [mx, my] = toScreen(state.cx, state.cz);
-    ctx.strokeStyle = "rgba(242,247,243,.55)";
-    ctx.beginPath();
-    ctx.moveTo(mx - 5, my); ctx.lineTo(mx + 5, my);
-    ctx.moveTo(mx, my - 5); ctx.lineTo(mx, my + 5);
-    ctx.stroke();
-  }
-
   // 坐标标注
-  ctx.fillStyle = "rgba(255,255,255,.30)";
+  ctx.fillStyle = "rgba(255,255,255,.34)";
   ctx.font = "10px ui-monospace,SFMono-Regular,Consolas,monospace";
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
   const labelStep = step * (step * v.scale < 90 ? 4 : 2);
+  const baseY = Math.max(4, Math.min(H - 16, ay + 5));
   for (let x = Math.ceil(x0 / labelStep) * labelStep; x <= x1; x += labelStep) {
     if (Math.abs(x) < 1e-9) continue;
-    const sx = toScreen(x, 0)[0];
-    ctx.fillText(String(x), sx, Math.max(4, Math.min(H - 16, ay + 5)));
+    ctx.fillText(String(x), toScreen(x, 0)[0], baseY);
   }
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
+  const baseX = Math.max(4, Math.min(W - 46, ax + 5));
   for (let z = Math.ceil(y0 / labelStep) * labelStep; z <= y1; z += labelStep) {
     if (Math.abs(z) < 1e-9) continue;
-    const sy = toScreen(0, z)[1];
-    ctx.fillText(String(z), Math.max(4, Math.min(W - 42, ax + 5)), sy);
+    ctx.fillText(String(z), baseX, toScreen(0, z)[1]);
   }
 
-  // 结构点
+  // 结构
   const items = visible();
+  const useIcon = v.scale >= 0.16 && items.length <= 900;
   const r = Math.max(3, Math.min(5.5, 2.6 + v.scale * 4));
   for (const it of items) {
     const [sx, sy] = toScreen(it.x, it.z);
-    if (sx < -12 || sy < -12 || sx > W + 12 || sy > H + 12) continue;
+    if (sx < -20 || sy < -24 || sx > W + 20 || sy > H + 24) continue;
     const meta = ALL_TYPES[it.type] || { color: "#9fd3b4" };
+    const sel = state.selected === it;
+    if (useIcon) {
+      const ic = isoOf(meta.icon || "stone");
+      const s = Math.max(16, Math.min(34, 11 + v.scale * 30));
+      if (ic) {
+        ctx.globalAlpha = sel ? 1 : .95;
+        ctx.beginPath();
+        ctx.arc(sx, sy + s * 0.16, s * 0.46, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(9,11,10,.52)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(242,247,243,.26)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.drawImage(ic, sx - s / 2, sy - s * 0.62, s, s * 1.125);
+        ctx.globalAlpha = 1;
+        if (sel) {
+          ctx.beginPath();
+          ctx.strokeStyle = "#f2f7f3";
+          ctx.lineWidth = 1.5;
+          ctx.arc(sx, sy + s * 0.18, s * 0.5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        continue;
+      }
+    }
     ctx.beginPath();
     ctx.fillStyle = meta.color;
-    ctx.globalAlpha = state.selected === it ? 1 : .88;
-    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    ctx.globalAlpha = sel ? 1 : .9;
+    ctx.arc(sx, sy, sel ? r + 1.5 : r, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
+    if (sel) {
+      ctx.beginPath();
+      ctx.strokeStyle = "#f2f7f3";
+      ctx.lineWidth = 1.5;
+      ctx.arc(sx, sy, r + 4.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 
-  // 选中点
-  if (state.selected) {
-    const [sx, sy] = toScreen(state.selected.x, state.selected.z);
-    const meta = ALL_TYPES[state.selected.type] || { color: "#9fd3b4" };
-    ctx.beginPath();
-    ctx.strokeStyle = "#f2f7f3";
-    ctx.lineWidth = 1.5;
-    ctx.arc(sx, sy, r + 4, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.fillStyle = meta.color;
-    ctx.arc(sx, sy, r + 1.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  const k = v.scale / Math.max(0.05, Math.min(1.2, Math.min(W, H) / (state.side * 1.12)));
-  $("zoomlab").textContent = (k >= 10 ? k.toFixed(0) : k.toFixed(1)) + "×";
+  // 比例
+  const km = v.scale;
+  $("zoomlab").textContent = km >= 10 ? km.toFixed(0) + " 方块/px" : (1 / Math.max(km, 1e-6)).toFixed(0) + " 方块/px";
 }
 
-/* 交互：拖动 / 缩放 / 悬停 / 点击 */
-let drag = null;
+/* ── 交互：拖动 / 缩放 / 双指 / 悬停 / 点击 ───────────────────────────── */
+const pointers = new Map();
+let drag = null, pinch = null;
+
 box.addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
-  drag = { x: e.clientX, y: e.clientY, cx: state.view.cx, cz: state.view.cz, moved: false };
-  box.classList.add("drag");
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   box.setPointerCapture(e.pointerId);
+  if (pointers.size === 1) {
+    drag = { x: e.clientX, y: e.clientY, cx: state.view.cx, cz: state.view.cz, moved: false };
+    box.classList.add("drag");
+  } else if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    pinch = {
+      d: Math.hypot(a.x - b.x, a.y - b.y),
+      scale: state.view.scale,
+      mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2
+    };
+    drag = null;
+  }
 });
+
 box.addEventListener("pointermove", (e) => {
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pointers.size >= 2) {
+    const [a, b] = [...pointers.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    const r = box.getBoundingClientRect();
+    const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+    const [wx, wz] = toWorld(mx, my);
+    state.view.scale = clampScale(pinch.scale * (d / Math.max(1, pinch.d)));
+    state.view.cx = wx - (mx - W / 2) / state.view.scale;
+    state.view.cz = wz - (my - H / 2) / state.view.scale;
+    draw();
+    return;
+  }
   if (drag) {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
@@ -728,26 +1048,44 @@ box.addEventListener("pointermove", (e) => {
   }
   hoverAt(e);
 });
-box.addEventListener("pointerup", (e) => {
-  if (!drag) return;
-  const wasMoved = drag.moved;
-  drag = null;
-  box.classList.remove("drag");
-  try { box.releasePointerCapture(e.pointerId); } catch (_) {}
-  if (!wasMoved) clickAt(e);
-});
+
+function endPointer(e) {
+  const wasDrag = drag && drag.moved;
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinch = null;
+  if (pointers.size === 0) {
+    box.classList.remove("drag");
+    const d = drag;
+    drag = null;
+    if (d && !d.moved) clickAt(e);
+    else if (wasDrag || d) schedule(false);
+  }
+}
+box.addEventListener("pointerup", endPointer);
+box.addEventListener("pointercancel", endPointer);
 box.addEventListener("pointerleave", () => { tip.style.display = "none"; });
+
 box.addEventListener("wheel", (e) => {
   e.preventDefault();
   const r = box.getBoundingClientRect();
   const mx = e.clientX - r.left, my = e.clientY - r.top;
   const [wx, wz] = toWorld(mx, my);
   const f = e.deltaY < 0 ? 1.18 : 1 / 1.18;
-  state.view.scale = Math.max(0.02, Math.min(3, state.view.scale * f));
+  state.view.scale = clampScale(state.view.scale * f);
   state.view.cx = wx - (mx - W / 2) / state.view.scale;
   state.view.cz = wz - (my - H / 2) / state.view.scale;
   draw();
+  schedule(false);
 }, { passive: false });
+
+box.addEventListener("dblclick", (e) => {
+  const r = box.getBoundingClientRect();
+  const [wx, wz] = toWorld(e.clientX - r.left, e.clientY - r.top);
+  state.view.cx = wx; state.view.cz = wz;
+  state.view.scale = clampScale(state.view.scale * 2);
+  draw();
+  schedule(false);
+});
 
 function nearest(sx, sy, max) {
   let best = null, bd = max * max;
@@ -762,7 +1100,19 @@ function nearest(sx, sy, max) {
 function hoverAt(e) {
   const r = box.getBoundingClientRect();
   const sx = e.clientX - r.left, sy = e.clientY - r.top;
-  const it = nearest(sx, sy, 11);
+  // 顺带显示脚下地表
+  const t = state.terrain;
+  if (t) {
+    const wx = state.view.cx + (sx - W / 2) / state.view.scale;
+    const wz = state.view.cz + (sy - H / 2) / state.view.scale;
+    const gx = Math.floor((wx - t.x) / (t.wBlocks / t.w));
+    const gy = Math.floor((wz - t.z) / (t.hBlocks / t.h));
+    if (gx >= 0 && gy >= 0 && gx < t.w && gy < t.h) {
+      const id = t.ids[gy * t.w + gx];
+      $("biomelab").textContent = "地表 · " + (BNAME[id] || "未知");
+    }
+  }
+  const it = nearest(sx, sy, 12);
   if (!it) { tip.style.display = "none"; canvas.style.cursor = ""; return; }
   const meta = ALL_TYPES[it.type] || { name: it.type };
   tip.textContent = meta.name + "  " + it.x + ", " + it.z;
@@ -776,17 +1126,15 @@ function hoverAt(e) {
 
 function clickAt(e) {
   const r = box.getBoundingClientRect();
-  const it = nearest(e.clientX - r.left, e.clientY - r.top, 12);
-  if (!it) { select(null); return; }
+  const it = nearest(e.clientX - r.left, e.clientY - r.top, 14);
   select(it);
 }
 
 function select(it) {
   state.selected = it;
   const bar = $("selbar");
-  if (!it) {
-    bar.classList.remove("on");
-  } else {
+  if (!it) bar.classList.remove("on");
+  else {
     const meta = ALL_TYPES[it.type] || { name: it.type };
     $("seltxt").innerHTML = "已选 <b>" + meta.name + "</b> · " + it.x + ", " + it.z +
       " · 区块 " + (it.x >> 4) + ", " + (it.z >> 4);
@@ -802,14 +1150,86 @@ function copy(text) {
     () => toast("复制失败，请手动选择")
   );
 }
-
-$("copySel").onclick = () => {
-  if (state.selected) copy(state.selected.x + " " + state.selected.z);
-};
-$("tpSel").onclick = () => {
-  if (state.selected) copy("/tp @s " + state.selected.x + " ~ " + state.selected.z);
-};
+$("copySel").onclick = () => { if (state.selected) copy(state.selected.x + " " + state.selected.z); };
+$("tpSel").onclick = () => { if (state.selected) copy("/tp @s " + state.selected.x + " ~ " + state.selected.z); };
 $("clearSel").onclick = () => select(null);
+
+/* ── 起点 / 跳转 / 复位 ───────────────────────────────────────────────── */
+function resetSearch() {
+  state.tiles.clear();
+  state.queue.length = 0;
+  state.items = [];
+  state.terrain = null;
+  state.selected = null;
+  state.seen = false;
+  state.scannedPois = new Set();
+  state.scanning = false;
+  state.batchDone = 0;
+  state.batchTotal = 0;
+  $("go").disabled = false;
+  $("bar").classList.remove("on");
+  $("selbar").classList.remove("on");
+  $("biomelab").textContent = "地表—";
+  renderAll();
+}
+
+function jumpTo(cx, cz) {
+  state.view.cx = cx;
+  state.view.cz = cz;
+  state.view.scale = clampScale(Math.max(state.view.scale, 0.5));
+  draw();
+  if (state.seen) schedule(true);
+}
+
+$("jump").onclick = () => {
+  const cx = Number($("cx").value), cz = Number($("cz").value);
+  if (!Number.isFinite(cx) || !Number.isFinite(cz)) { setStatus("坐标要填数字", true); return; }
+  jumpTo(cx, cz);
+};
+
+$("fit").onclick = () => {
+  state.view = { cx: 0, cz: 0, scale: 0.42 };
+  $("cx").value = "0";
+  $("cz").value = "0";
+  draw();
+  if (state.seen) schedule(true);
+};
+
+$("go").onclick = start;
+$("seed").addEventListener("keydown", (e) => { if (e.key === "Enter") start(); });
+$("paste").onclick = async () => {
+  try {
+    const t = await navigator.clipboard.readText();
+    if (t) { $("seed").value = t.trim(); $("seed").focus(); }
+  } catch (_) { toast("浏览器没有给剪贴板权限"); }
+};
+
+function start() {
+  let seed;
+  try { seed = parseSeed($("seed").value); }
+  catch (e) { setStatus(e.message, true); $("seed").focus(); return; }
+
+  if (seed !== state.seed) {
+    state.tiles.clear();
+    state.items = [];
+    state.terrain = null;
+    state.selected = null;
+  }
+  state.seed = seed;
+  state.queue.length = 0;
+  state.scannedPois = new Set(state.filter);
+  state.tiles.clear();
+  state.items = [];
+  state.seen = true;
+  state.busy = true;
+  $("go").disabled = true;
+  state.view.scale = clampScale(state.view.scale);
+  $("mapempty").classList.add("hidden");
+  setStatus("正在载入结构引擎…");
+  setProgress(0, 1);
+  ensureWorker();
+  schedule(true);
+}
 
 /* ── 列表 ─────────────────────────────────────────────────────────────── */
 const ROW_CAP = 400;
@@ -817,16 +1237,26 @@ const ROW_CAP = 400;
 function renderAll() {
   draw();
   renderRows();
-  $("mapcnt").textContent = state.items.length
-    ? visible().length + " 个 / 共 " + state.items.length + " 个"
-    : (state.searched ? "0 个" : "尚未查找");
+  const n = state.items.length;
+  const near = n ? visible().filter((it) => inViewPad(it, 0.4)).length : 0;
+  $("mapcnt").textContent = n
+    ? near + " 个 / 共 " + n + " 个"
+    : (state.seen ? "0 个" : "尚未查找");
+  $("tilecnt").textContent = state.tiles.size;
+}
+
+function inViewPad(it, pad) {
+  const [x0, z0] = toWorld(0, 0);
+  const [x1, z1] = toWorld(W, H);
+  const px = (x1 - x0) * pad, pz = (z1 - z0) * pad;
+  return it.x >= x0 - px && it.x <= x1 + px && it.z >= z0 - pz && it.z <= z1 + pz;
 }
 
 function renderRows() {
   const tb = $("rows");
-  let list = visible().slice();
+  let list = visible().filter((it) => inViewPad(it, 0.4));
   const sort = $("sort").value;
-  const d2 = (it) => (it.x - state.cx) ** 2 + (it.z - state.cz) ** 2;
+  const d2 = (it) => (it.x - state.view.cx) ** 2 + (it.z - state.view.cz) ** 2;
   list.sort(sort === "type"
     ? (a, b) => a.type.localeCompare(b.type) || d2(a) - d2(b)
     : (a, b) => d2(a) - d2(b));
@@ -836,29 +1266,27 @@ function renderRows() {
   $("listcnt").textContent = total ? total + " 个" : "";
 
   if (!shown.length) {
-    tb.innerHTML = '<tr><td colspan="6"><div class="empty">还没有结果</div></td></tr>';
+    tb.innerHTML = '<tr><td colspan="6"><div class="empty">' +
+      (state.seen ? "当前筛选下没有结构" : "还没有结果") + "</div></td></tr>";
     $("cap").classList.add("hidden");
     return;
   }
 
   const frag = document.createDocumentFragment();
   for (const it of shown) {
-    const meta = ALL_TYPES[it.type] || { name: it.type, color: "#9fd3b4" };
+    const meta = ALL_TYPES[it.type] || { name: it.type, color: "#9fd3b4", icon: "stone" };
     const tr = document.createElement("tr");
     if (state.selected === it) tr.className = "on";
-    const dist = Math.round(Math.hypot(it.x - state.cx, it.z - state.cz));
+    const dist = Math.round(Math.hypot(it.x - state.view.cx, it.z - state.view.cz));
     tr.innerHTML =
-      '<td><span class="nm"><i style="background:' + meta.color + '"></i>' + meta.name + "</span></td>" +
+      '<td><span class="nm"><img src="' + TEX_BASE + meta.icon + '.png" alt="">' + meta.name + "</span></td>" +
       '<td class="num">' + it.x + "</td>" +
       '<td class="num">' + it.z + "</td>" +
       '<td class="num hide-sm">' + (it.x >> 4) + ", " + (it.z >> 4) + "</td>" +
       '<td class="num hide-sm">' + dist + "</td>" +
       '<td class="act"><button class="bt sm" data-copy="1">复制</button></td>';
     tr.addEventListener("click", (e) => {
-      if (e.target.closest("[data-copy]")) {
-        copy(it.x + " " + it.z);
-        return;
-      }
+      if (e.target.closest("[data-copy]")) { copy(it.x + " " + it.z); return; }
       select(it);
     });
     frag.appendChild(tr);
@@ -868,7 +1296,7 @@ function renderRows() {
 
   const cap = $("cap");
   if (total > ROW_CAP) {
-    cap.textContent = "共 " + total + " 个，列表只显示最近 " + ROW_CAP + " 个；地图上仍有全部结构。";
+    cap.textContent = "共 " + total + " 个，列表只显示最近 " + ROW_CAP + " 个；地图上仍显示全部。";
     cap.classList.remove("hidden");
   } else {
     cap.classList.add("hidden");
@@ -888,8 +1316,8 @@ function toast(msg) {
 }
 
 /* ── 初始化 ───────────────────────────────────────────────────────────── */
+for (const dim in STRUCTS) for (const s of STRUCTS[dim]) texOf(s[3]);
 renderLegend();
-syncSide();
 resize();
 </script>
 </body>
